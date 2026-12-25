@@ -86,11 +86,19 @@ export class EquipmentManager {
     const u = this.getActiveUnit();
     if (!u || !this.excavation) return null;
     const s = u.physics.state;
+    if(!s.engineOn||u.spec.id==="bulldozer"||Math.abs(s.speedMs)>1)return null;
     const reach = u.spec.audited.lengthM * 0.55;
     const tx = s.x - Math.sin(s.yaw) * reach;
-    const ty = s.y + 1.8;
+    const ty = s.inUnderground?s.y+1.8:this.collision.terrain.sampleHeight(tx,s.z-Math.cos(s.yaw)*reach)-1.6;
     const tz = s.z - Math.cos(s.yaw) * reach;
-    return this.excavation.excavateVolume(tx, ty, tz, 4.2);
+    if(s.inUnderground){
+      for(let i=0;i<=4;i+=.5){
+        const x=tx-Math.sin(s.yaw)*i,z=tz-Math.cos(s.yaw)*i;
+        if(!this.excavation.isVoid?.(x,ty,z))return this.excavation.excavateVolume(x,ty,z,4.2);
+      }
+      return null;
+    }
+    return this.excavation.excavateVolume(tx,ty,tz,4.2);
   }
 
   update(dt, controls = {}) {

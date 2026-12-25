@@ -1,9 +1,10 @@
 {
   "name": "minera-cerro-gris-3d",
-  "version": "5.0.2",
+  "version": "6.0.0",
   "description": "Simulador minero 3D de mundo abierto (5x5x1 km) 100% offline con Three.js local, Scooptram LHD V18 operativo y ciclo productivo completo.",
   "type": "module",
   "scripts": {
+    "verify:release":"node verify_release.mjs",
     "validate": "node validate.mjs",
     "verify:gltf": "node verify_gltf_local.mjs",
     "verify:browser": "node browser_verify.mjs",

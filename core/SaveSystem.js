@@ -75,21 +75,23 @@ export class SaveSystem {
       ...payload,
     };
     const db = await this._openDB();
+    let stored=false;
     if (db) {
-      await new Promise((resolve) => {
+      stored=await new Promise((resolve) => {
         const tx = db.transaction(this.storeName, "readwrite");
         tx.objectStore(this.storeName).put(record, slot);
         tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
+        tx.onerror = tx.onabort = () => resolve(false);
       });
     }
     try {
       if (typeof localStorage !== "undefined") {
-        localStorage.setItem(`${this.fallbackKey}_${slot}`, JSON.stringify(record));
+        localStorage.setItem(`${this.fallbackKey}_${slot}`, JSON.stringify(record));stored=true;
       }
     } catch {
       // Entorno sin localStorage disponible
     }
+    if(!stored)throw new Error("Sin almacenamiento disponible");
     return record;
   }
 

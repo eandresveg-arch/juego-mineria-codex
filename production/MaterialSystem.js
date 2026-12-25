@@ -240,9 +240,12 @@ export class MaterialSystem {
   /**
    * Deposita masa en una zona de descarga oficial conservando exactamente masa y ley ponderada.
    */
+  accepts(zone,cuPct){
+    return zone && (zone.expectedType==="mixto" || zone.expectedType===(cuPct>=ORE_CUTOFF_CU_PCT?"mineral":"esteril"));
+  }
   depositToDumpZone(zoneId, payloadChunk) {
     const z = this.dumpZones.get(zoneId);
-    if (!z || !payloadChunk || payloadChunk.tonnes <= 0) return null;
+    if (!z || !payloadChunk || !this.accepts(z,payloadChunk.cuPct) || payloadChunk.tonnes <= 0) return null;
 
     const t = payloadChunk.tonnes;
     const cuT = (t * payloadChunk.cuPct) / 100;
@@ -251,6 +254,7 @@ export class MaterialSystem {
 
     z.totalTonnes = Number(newT.toFixed(4));
     z.cuTonnes += cuT;
+    if(payloadChunk.cuPct>=ORE_CUTOFF_CU_PCT)z.oreCu=(z.oreCu||0)+cuT;
     z.weightedCuPct = newT > 0 ? Number(((z.cuTonnes / newT) * 100).toFixed(3)) : 0;
 
     if (payloadChunk.cuPct >= ORE_CUTOFF_CU_PCT) {

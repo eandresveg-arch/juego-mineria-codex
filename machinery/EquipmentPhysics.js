@@ -204,7 +204,7 @@ export class EquipmentPhysics {
     const s = this.state;
     const throttleIn = Math.max(-1, Math.min(1, input.throttle || 0));
     const steerIn = Math.max(-1, Math.min(1, input.steer || 0));
-    const brake = Boolean(input.brake);
+    const brake = Math.min(1,Math.max(0,Number(input.brake)||0));
     s.serviceBrake = brake;
 
     // 1. Dirección progresiva y tasa de articulación
@@ -227,7 +227,7 @@ export class EquipmentPhysics {
     // 3. Tracción, marchas, pendiente, inercia y frenos
     if (!s.engineOn || s.fuelLiters <= 0 || s.parkingBrake || brake) {
       if (s.fuelLiters <= 0) s.engineOn = false;
-      const decel = brake || s.parkingBrake ? brakeEff : (p.rollingDragMs2 || 1.2);
+      const decel = brake || s.parkingBrake ? brakeEff*(s.parkingBrake?1:brake) : (p.rollingDragMs2 || 1.2);
       if (Math.abs(s.speedMs) <= decel * dt) s.speedMs = 0;
       else s.speedMs -= Math.sign(s.speedMs) * decel * dt;
     } else if (Math.abs(throttleIn) > 0.02) {
@@ -389,6 +389,18 @@ export class EquipmentPhysics {
         const sx = Math.max(-2480, Math.min(2480, nx));
         const sz = Math.max(-2480, Math.min(2480, nz));
         const gy = this.collision.terrain.sampleHeight(sx, sz);
+        const width=this.spec.audited.widthM/2,length=this.spec.audited.lengthM/2;
+        const overlap=(x,z,yaw,b)=>{
+          const dx=Math.abs(x-b.x),dz=Math.abs(z-b.z),sn=Math.abs(Math.sin(yaw)),cs=Math.abs(Math.cos(yaw));
+          return Math.min(b.w/2+cs*width+sn*length-dx,b.d/2+sn*width+cs*length-dz);
+        };
+        const hit=this.collision.infra?.some(b=>b.w&&b.d&&b.type!=="dump"&&overlap(sx,sz,s.yaw,b)>Math.max(0,overlap(s.x,s.z,prevYaw,b)));
+        const travel=Math.hypot(sx-s.x,sz-s.z);
+        const steep=travel>.00001&&Math.abs(gy-this.collision.terrain.sampleHeight(s.x,s.z))>travel*.49;
+        if(hit||steep){
+          s.yaw=prevYaw;s.steerAngleRad=prevSteer;s.speedMs=0;s.collided=true;s.frontFrameCollided=true;
+          Object.assign(this.clearance,{passable:false,interference:true,interferenceDetail:hit?"Edificio":"Pendiente excesiva"});return s;
+        }
         const gyAhead = this.collision.terrain.sampleHeight(sx + fwdX * 2.5, sz + fwdZ * 2.5);
         s.pitch = Math.atan2(gyAhead - gy, 2.5);
         s.distanceTraveledM += Math.hypot(sx - s.x, sz - s.z);

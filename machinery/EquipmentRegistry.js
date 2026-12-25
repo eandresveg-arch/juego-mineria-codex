@@ -101,8 +101,8 @@ export const EQUIPMENT_CATALOG = [
     },
     physics: {
       massKg: 52000,
-      maxPayloadKg: 18000,
-      bucketVolumeM3: 9.0,
+      maxPayloadKg: 9000,
+      bucketVolumeM3: 5.0,
       maxSpeedFwdKmh: 32,
       maxSpeedRevKmh: 22,
       accelMs2: 2.4,
@@ -161,8 +161,8 @@ export const EQUIPMENT_CATALOG = [
     },
     physics: {
       massKg: 68000,
-      maxPayloadKg: 12000,
-      bucketVolumeM3: 5.5,
+      maxPayloadKg: 5000,
+      bucketVolumeM3: 2.8,
       maxSpeedFwdKmh: 5.5,
       maxSpeedRevKmh: 5.5,
       accelMs2: 1.2,

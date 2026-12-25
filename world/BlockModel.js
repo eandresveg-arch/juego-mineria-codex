@@ -26,7 +26,7 @@ export class BlockModel {
 
   getBlock(x, y, z) {
     const { ix, iy, iz } = this.worldToIndex(x, y, z);
-    if (iy < 0 || iy >= WORLD_CONFIG.blockModel.ny) return null;
+    if (![x,y,z].every(Number.isFinite) || ix<0 || iz<0 || ix>=WORLD_CONFIG.blockModel.nx || iz>=WORLD_CONFIG.blockModel.nz || iy < 0 || iy >= WORLD_CONFIG.blockModel.ny) return null;
     const sample = this.geo.sample(x, y, z);
     const state = this.modifiedBlocks.get(this._key(ix, iy, iz)) || { extracted: false, backfilled: false };
     const volumeM3 = this.blockSize ** 3;

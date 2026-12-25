@@ -1,4 +1,4 @@
-const APP_VERSION = "5.0.2";
+const APP_VERSION = "6.0.0";
 const CACHE_NAME = `minera-cerro-gris-v${APP_VERSION}`;
 const CACHE_PREFIX = "minera-cerro-gris-";
 
@@ -6,6 +6,14 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./world/IndustrialScene.js",
+  "./machinery/Haulage.js",
+  "./ui/DualSense.js",
+  "./production/Plant.js",
+  "./assets/machinery/scooptram_lhd_v18.glb",
+  "./assets/machinery/cargador_frontal_v6.glb",
+  "./assets/machinery/excavadora_hidraulica_v8_3.glb",
+  "./assets/machinery/bulldozer_v2.glb",
   "./ui/mobile.css",
   "./ui/mobile.js",
   "./assets/audio/diesel_idle.mp3",
@@ -47,7 +55,7 @@ const CORE_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
   );
   self.skipWaiting();
 });
@@ -87,7 +95,7 @@ self.addEventListener("fetch", (event) => {
     fetch(event.request, { cache: "no-cache" })
       .then((res) => {
         if (res && res.status === 200) {
-          // No cachear binarios gigantes si exceden cuota, pero sí código/vendor/html
+          // GLB preinstalados con la versión.
           if (!url.pathname.endsWith(".glb")) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
@@ -95,6 +103,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => (await caches.match(event.request,{ignoreSearch:true})) || (event.request.mode==="navigate"?await caches.match("./index.html"):null) || Response.error())
   );
 });

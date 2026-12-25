@@ -78,16 +78,20 @@ export class LoadingAndDumpingSystem {
     this.bucket.isLoading = false;
     this.bucket.isDumping = false;
 
+    if(!unit.physics.state.engineOn){
+      if(this._activeDumpAccTonnes)this._flushDumpEvent(unit);
+      this.bucket.statusMessage="Motor apagado · enciende para operar";return this.bucket;
+    }
     const bucketAngle = unit.hydraulics.actuators.bucket ? unit.hydraulics.actuators.bucket.value : 0;
     const boomAngle = unit.hydraulics.actuators.boom ? unit.hydraulics.actuators.boom.value : 0;
 
     // 1. CARGUÍO PROGRESIVO (requiere acopio real con masa disponible y balde con espacio)
     const wantsLoad = Boolean(actions.loadActive) || (nearPile && boomAngle <= 0.18 && bucketAngle > 0.18 && Math.abs(unit.physics.state.speedMs) > 0.2);
-    if (wantsLoad && nearPile) {
+    if (wantsLoad && !actions.dumpActive && nearPile) {
       const remCapT = Math.max(0, this.config.maxCapacityTonnes - this.bucket.tonnes);
       const remCapV = Math.max(0, this.config.maxVolumeM3 - this.bucket.volumeM3);
       if (remCapT > 0.01 && remCapV > 0.01 && nearPile.pile.remainingTonnes > 0.001) {
-        const reqT = Math.min(remCapT, this.config.loadRateTps * dt);
+        const reqT = Math.min(remCapT, remCapV*nearPile.pile.density/nearPile.pile.swellFactor, this.config.loadRateTps * dt);
         const extracted = this.material.extractFromPile(nearPile.pile.id, reqT);
         if (extracted && extracted.tonnes > 0) {
           this._addChunkToBucket(extracted, nearPile.pile.levelId);
@@ -105,6 +109,10 @@ export class LoadingAndDumpingSystem {
     // 2. DESCARGA PROGRESIVA (en zona de descarga cuando se acciona descarga o se voltea el balde)
     const wantsDump = Boolean(actions.dumpActive) || (nearDump && bucketAngle < -0.35);
     if (wantsDump && nearDump && this.bucket.tonnes > 0.001) {
+      if(!this.material.accepts(nearDump.zone,this.bucket.cuTonnes*100/this.bucket.tonnes)){
+        this.bucket.statusMessage="Destino incompatible · requiere "+nearDump.zone.expectedType;
+        return this.bucket;
+      }
       const dumpT = Math.min(this.bucket.tonnes, this.config.dumpRateTps * dt);
       const chunk = this._removeChunkFromBucket(dumpT);
       if (chunk && chunk.tonnes > 0) {

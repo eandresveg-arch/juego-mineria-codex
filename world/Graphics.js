@@ -71,16 +71,32 @@ export function water(m){
 }
 export function presentation(renderer,scene,camera){
   const sun={value:new T.Vector3()},day={value:1};
+  const cover={value:0},randomTexels=new Uint8Array(128*128);
+  let seed=256;
+  for(let i=0;i<randomTexels.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    randomTexels[i]=seed>>>24;
+  }
+  const cloud=new T.DataTexture(randomTexels,128,128,T.RedFormat);
+  cloud.wrapS=cloud.wrapT=T.RepeatWrapping;cloud.minFilter=cloud.magFilter=T.LinearFilter;cloud.needsUpdate=true;
   const sky=new T.Mesh(new T.SphereGeometry(1,40,16),new T.ShaderMaterial({
-    uniforms:{sun,day},side:T.BackSide,depthWrite:false,
+    uniforms:{sun,day,wind:clock,cloud:{value:cloud},cover},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
       void main(){dir=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}`,
-    fragmentShader:`varying vec3 dir;uniform vec3 sun;uniform float day;
+    fragmentShader:`varying vec3 dir;uniform vec3 sun;uniform float day,wind,cover;uniform sampler2D cloud;
       void main(){
         vec3 d=normalize(dir);
         float a=max(0.,dot(d,sun));
         vec3 col=mix(vec3(.84,.79,.69),vec3(.075,.24,.52),smoothstep(-.06,.39,d.y));
         col+=vec3(1.,.8,.53)*(.5*pow(a,12.)+2.*pow(a,240.)+9.*smoothstep(.99989,.99996,a));
+        if(d.y>.045){
+          vec2 st=d.xz*.021/(d.y+.11)+vec2(.00029,.00008)*wind;
+          vec2 warp=texture2D(cloud,st*1.8).rr*.006;
+          float f=.48*texture2D(cloud,st+warp).r+.28*texture2D(cloud,st*2.32).r+
+            .15*texture2D(cloud,st*5.08).r+.09*texture2D(cloud,st*11.46).r;
+          float opacity=smoothstep(.48,.79,f+cover*.21)*smoothstep(.045,.2,d.y);
+          col=mix(col,mix(vec3(1.27,1.22,1.16),vec3(.34,.39,.43),cover),opacity*.84);
+        }
         float ridge=.046+.031*sin(8.*d.x+5.*d.z)+.016*sin(31.*d.z-12.*d.x+sin(24.*d.x))+
            .007*sin(113.*d.x+55.*d.z)+.004*sin(261.*d.z+213.*d.x)+.0018*sin(846.*d.x);
         col=mix(vec3(.48,.48,.51),col,smoothstep(ridge-.002,ridge+.002,d.y));
@@ -152,7 +168,8 @@ export function presentation(renderer,scene,camera){
   let target;
   renderer.info.autoReset=false;
   return {
-    light(inside,k,source,dt){
+    light(inside,k,source,dt,weather=0){
+      cover.value=weather*.5;
       clock.value+=dt;
       sky.visible=!inside;day.value=k;
       sun.value.subVectors(source.position,source.target.position).normalize();

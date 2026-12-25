@@ -1,4 +1,4 @@
-const APP_VERSION = "12.0.0";
+const APP_VERSION = "13.0.0";
 const CACHE_NAME = `minera-cerro-gris-v${APP_VERSION}`;
 const CACHE_PREFIX = "minera-cerro-gris-";
 
@@ -47,6 +47,7 @@ const CORE_ASSETS = [
   "./world/TerrainGenerator.js",
   "./world/MineVisuals.js",
   "./world/Graphics.js",
+  "./world/Valley.js",
   "./world/ContinuousMine.js",
   "./world/TunnelSurfaceMaterials.js",
   "./world/UndergroundMineGenerator.js",

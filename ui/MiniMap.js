@@ -97,7 +97,7 @@ export function installMiniMap({mine,road,routes,materials,sites,player,target=(
     }else{
       for(const path of routes)line(path,"#839398",3);
       line(road,"#e1ad61",4);
-      for(const d of sites)if(!d.ug)mark(d,"#d5e2ef",({portal:"N0",plant:"P",workshop:"T",dump:"B",mills:"M",fuel:"F"})[d.id]||"R");
+      for(const d of sites)if(!d.ug)mark(d,"#d5e2ef",({portal:"N0",plant:"P",workshop:"T",dump:"B",mills:"M",fuel:"F",lookout:"V",camp:"K"})[d.id]||"R");
     }
     const goal=target();
     if(goal&&ug){

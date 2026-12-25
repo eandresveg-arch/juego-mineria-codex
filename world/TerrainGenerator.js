@@ -154,6 +154,13 @@ export class TerrainGenerator {
     if (dTail < 0.72) return [0.16, 0.34, 0.44]; // Laguna aguas claras
     if (dTail < 0.96) return [0.52, 0.50, 0.46]; // Muro arenas
 
+    // Retain bare rock inside the working pit and hard stands at plant doors.
+    const pad=WORLD_CONFIG.infrastructure.some(b=>Math.abs(x-b.x)<(b.w/2||b.r)+15&&Math.abs(z-b.z)<(b.d/2||b.r)+15);
+    if(!pad&&slope<.68&&h<260&&this.pitCoordinates(x,z).nd>1.065&&Math.hypot(x-480,z+560)>40){
+      const patch=fbm2D(x*.004,z*.004,4,2.1,.51,this.seed+173);
+      const green=Math.max(0,Math.min(1,.78+patch*1.3-slope*.52-h*.002));
+      return [.54-.33*green,.46-.088*green,.32-.222*green];
+    }
     // Material según pendiente y elevación (cordillera semiárida norte de Chile)
     if (slope > 0.75) return [0.38, 0.34, 0.31];       // Afloramiento rocoso oscuro
     if (h > 220)      return [0.52, 0.46, 0.40];       // Cumbres secas

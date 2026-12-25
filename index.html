@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v12.0.0</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v13.0.0</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -231,7 +231,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v12.0.0</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v13.0.0</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -246,7 +246,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v12.0.0</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v13.0.0</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -258,7 +258,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v12.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v13.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-world">Operaciones y mapa</button>
       <button class="btn" id="mini-zoom">Zoom</button><button class="btn" id="mini-heading">Norte arriba</button><button class="btn" id="rear11">Reversa automática · Sí</button><button class="btn" id="mini-toggle">Minimapa</button>
       <button class="btn" id="btn-training-tp">Sector N-50</button>
@@ -387,7 +387,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       <p style="color:var(--muted);font-size:13px">Selecciona un equipo o un sector. Los cambios rápidos de sector son traslados de simulación.</p>
       <div style="display:flex;flex-wrap:wrap;gap:7px" id="fleet-buttons"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><button class="btn active" id="map-surface">Superficie</button><button class="btn" id="map-ug">Subterránea</button><select class="btn" id="map-level"><option>N0</option><option selected>N-50</option><option>N-100</option><option>N-150</option><option>N-200</option></select></div>
-      <div style="font-size:12px;color:#cedbea;margin:5px">Minimapa · Norte arriba · C carga · D descarga · + refugio · Celeste giro · P planta · T taller · B botadero · M molinos · F combustible · R rajo · N0 portal</div>
+      <div style="font-size:12px;color:#cedbea;margin:5px">Minimapa · Norte arriba · C carga · D descarga · + refugio · Celeste giro · P planta · T taller · B botadero · M molinos · F combustible · V mirador · K casino · R rajo · N0 portal</div>
       <svg id="mine-map" viewBox="0 0 800 370" style="width:100%;max-height:40vh;background:#151b20;border:1px solid #45515a;border-radius:8px"></svg>
       <button class="btn" id="gps-toggle">Guía UG · Apagada</button>
       <small>Pulsa para cambiar de destino. La línea amarilla del minimapa sigue las galerías.</small>
@@ -477,7 +477,8 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
     import { UndergroundMineGenerator } from "./world/UndergroundMineGenerator.js";
     import {installMiniMap,mapLevel} from "./ui/MiniMap.js";
     import { presentation,weatherMachine } from "./world/Graphics.js";
-    import { buildMineVisuals,surfaceRoutes } from "./world/MineVisuals.js";
+    import { valley,scenicBlocks } from "./world/Valley.js";
+    import { buildMineVisuals,sign,surfaceRoutes } from "./world/MineVisuals.js";
     import { ExcavationSystem } from "./world/ExcavationSystem.js";
     import { CollisionSystem } from "./world/CollisionSystem.js";
     import { SaveSystem } from "./core/SaveSystem.js";
@@ -542,7 +543,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v12.0.0 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v13.0.0 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -568,7 +569,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
     const ugGen = new UndergroundMineGenerator();
     const ugData = ugGen.generate();
     const excavation = new ExcavationSystem(blockModel);
-    const collision = new CollisionSystem(terrainGen, ugData, excavation, WORLD_CONFIG.infrastructure);
+    const collision = new CollisionSystem(terrainGen, ugData, excavation, [...WORLD_CONFIG.infrastructure,...scenicBlocks]);
     excavation.terrain=terrainGen;
     excavation.isVoid=(x,y,z)=>{
       const e=collision.findNearestUndergroundEnvelope(x,y,z);
@@ -611,6 +612,8 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       {id:"pit_top",name:"Rajo · Acceso superior",x:pitRoad[4].x,z:pitRoad[4].z,yaw:Math.atan2(-(pitRoad[5].x-pitRoad[3].x),-(pitRoad[5].z-pitRoad[3].z)),ug:false},
       {id:"pit_bottom",name:"Rajo · Fondo de producción",x:pitFloor.x+22,z:pitFloor.z+12,yaw:Math.PI/2,ug:false},
       {id:"plant",name:"Planta · Acopio mineral",x:560,z:585,yaw:Math.PI/2,ug:false},
+      {id:"lookout",name:"Mirador · Laguna",x:350,z:2050,yaw:0,ug:false},
+      {id:"camp",name:"Campamento · Casino",x:20,z:2050,yaw:0,ug:false},
       {id:"workshop",name:"Taller pesado",x:-480,z:1505,yaw:0,ug:false},
       {id:"dump",name:"Botadero estéril",x:-1620,z:910,yaw:0,ug:false}];
     for(const d of destinations) if(!d.ug)d.y=terrainGen.sampleHeight(d.x,d.z);
@@ -1149,6 +1152,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
         document.getElementById("btn-cam").textContent="Cám: exterior";return true;
       }});
     const roads=surfaceRoutes(pitRoad);
+    const updateValley=valley(visuals.surface,terrainGen,WORLD_CONFIG.infrastructure,roads,sign,equipMgr.getUnit("pickup").object3D);
     const gpsButton=document.getElementById("gps-toggle");
     gpsButton.onclick=()=>{
       const stops=[ugData.segments[0].pts[0],...Array.from(materialSystem.dumpZones.values()).filter(d=>d.levelId!=="Superficie"),...ugData.refuges];
@@ -1527,7 +1531,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       if(!inside)scene.background.lerp(daySky,k);
       scene.fog.color.copy(scene.background);
       scene.fog.density=inside?.017:qualityPresets[currentQuality].fog*.43;
-      film.light(inside,k,sunLight,dt);
+      film.light(inside,k,sunLight,dt,plant.weather);
       atmosphere(plant.weather,pos,inside,currentQuality==="low");
     }
     const daySky=new THREE.Color(0xaec8dc);
@@ -1589,7 +1593,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
         for(const u of equipMgr.units.values())if(u.object3D)u.object3D.visible=u.physics.state.inUnderground===w.inUnderground&&Math.abs(u.physics.state.y-w.y)<(w.inUnderground?14:800);
         for(const u of serviceUnits)for(const child of u.object3D.children)child.visible=true;
         renderWork(camera,w,lhdUnit,false,currentQuality);
-        roadEffects(dt,w,lhdUnit,currentQuality,plant,true);visuals.update(w,camera);film.draw(currentQuality,walkLamp);return;
+        roadEffects(dt,w,lhdUnit,currentQuality,plant,true);visuals.update(w,camera);updateValley(dt,camera,currentQuality,plant.hour);film.draw(currentQuality,walkLamp);return;
       }
       walkLamp.intensity=0;
       const brake = (lhdUnit.spec.truck&&lhdUnit.hydraulics.actuators.boom.value>.12)||keys.has(" ") || holdState.brake || pad.brake || 0;
@@ -1715,7 +1719,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       syncQuickButtons(s);
 
       updateCamera(lhdUnit);
-      for(const u of equipMgr.units.values())if(u.object3D)u.object3D.visible=(u.physics.state.inUnderground===undergroundView)&&Math.hypot(u.physics.state.x-camera.position.x,u.physics.state.y-camera.position.y,u.physics.state.z-camera.position.z)<(undergroundView?130:1800);
+      for(const u of equipMgr.units.values())if(u.object3D)u.object3D.visible=(u.physics.state.inUnderground===undergroundView)&&Math.hypot(u.physics.state.x-camera.position.x,u.physics.state.y-camera.position.y,u.physics.state.z-camera.position.z)<(undergroundView?130:currentQuality==="low"?310:currentQuality==="medium"?460:720);
       for(const [id,g] of pileMeshes){const p=materialSystem.piles.get(id);if(p)g.visible=p.remainingTonnes>.001&&Math.abs(p.y-camera.position.y)<(undergroundView?12:800);}
       visuals.update(cameraOverride?{...s,x:camera.position.x,z:camera.position.z,inUnderground:undergroundView}:s,camera);
       for(const u of serviceUnits)for(const child of u.object3D.children)child.visible=true;
@@ -1743,7 +1747,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
             "Motor "+Math.round(s.coolant)+"° · Caja "+Math.round(s.transmission)+"° · "+(s.inUnderground?"Pared "+dist.toFixed(2)+" m":"Patinaje "+Math.round(s.slip*100)+" %");
         }
       }
-      film.draw(currentQuality,lhdHeadlight);
+      updateValley(dt,camera,currentQuality,plant.hour);film.draw(currentQuality,lhdHeadlight);
     }
 
     // Optional, device-local frame telemetry. No network requests.

@@ -32,7 +32,7 @@ function box(parent,w,h,d,x,y,z,m,yaw=0){
 function cyl(parent,r,h,x,y,z,m,r2=r){
   const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r2,h,20),m);o.position.set(x,y,z);parent.add(o);return o;
 }
-function sign(parent,label,x,y,z,yaw=0,width=2.4,bg="#253d31"){
+export function sign(parent,label,x,y,z,yaw=0,width=2.4,bg="#253d31"){
   if(typeof document==="undefined")return;
   const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");
   ctx.fillStyle=bg;ctx.fillRect(0,0,512,128);ctx.strokeStyle="#e5dfc9";ctx.lineWidth=8;ctx.strokeRect(7,7,498,114);ctx.fillStyle="#f4f4e9";ctx.font="bold 43px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,256,64,470);
@@ -382,4 +382,5 @@ export function buildMineVisuals(scene,terrain,ug,geo,cfg,stream=false){
   }};
 }
 
-export function surfaceRoutes(road){return [[road[0],{x:140,z:410}],[{x:140,z:410},{x:620,z:520}],[{x:620,z:520},{x:1540,z:790}],[{x:480,z:-560},{x:140,z:410}],[{x:140,z:410},{x:-480,z:1420}],[{x:-480,z:1505},{x:-640,z:1505}],[{x:-640,z:1505},{x:-1620,z:910}],[{x:-1620,z:910},{x:-1620,z:860}],[{x:-480,z:1420},{x:-200,z:2260}]];}
+export function surfaceRoutes(road){return [[road[0],{x:140,z:410}],[{x:140,z:410},{x:620,z:520}],[{x:620,z:520},{x:1540,z:790}],[{x:480,z:-560},{x:140,z:410}],[{x:140,z:410},{x:-480,z:1420}],[{x:-480,z:1505},{x:-640,z:1505}],[{x:-640,z:1505},{x:-1620,z:910}],[{x:-1620,z:910},{x:-1620,z:860}],[{x:-480,z:1420},{x:-200,z:2260}],
+  [{x:-270,z:2050},{x:480,z:2050}],[{x:-480,z:1505},{x:-30,z:1505}]];}

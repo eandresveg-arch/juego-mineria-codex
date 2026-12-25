@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v5.0.1</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v5.0.2</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -184,7 +184,7 @@
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v5.0.1</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v5.0.2</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -198,7 +198,7 @@
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v5.0.1</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v5.0.2</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -210,7 +210,7 @@
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v5.0.1</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v5.0.2</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-world">Mapa y flota</button>
       <button class="btn" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
@@ -417,7 +417,7 @@
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v5.0.1 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v5.0.2 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -497,6 +497,7 @@
     for(const [id,level] of [["EST_ACOPIO_N50","N-50"],["EST_ACOPIO_N100","N-100"]]){
       const a=ugData.alcoves.find(a=>a.levelId===level&&a.type==="estacionamiento");if(a)Object.assign(materialSystem.dumpZones.get(id),{x:a.x,y:a.y,z:a.z});
     }
+    for(const b of ugData.maneuverBays.filter(b=>b.code==="ACCESO"||b.code==="NORTE"||b.code==="ESTE"||b.code==="FRENTE"))destinations.push({id:b.id,name:b.levelId+" · Giro "+b.code,x:b.x,y:b.y,z:b.z,yaw:b.yaw,levelId:b.levelId,ug:true,bay:true});
     const initialWorldMaterial=materialSystem.exportState();
     const production = new MassBalanceAndProduction(materialSystem, loadingSystem);
     production.loadingSystems = fleetLoading;
@@ -898,21 +899,22 @@
       const d=destinations.find(d=>d.id===id);if(!d)return;
       if(d.ug&&!lhdUnit.spec.audited.undergroundCompatible){showNotice("Equipo solo de superficie. Selecciona el Scooptram para entrar.");return;}
       cameraOverride=null;
-      Object.assign(lhdUnit.physics.state,{x:d.x,y:d.y,z:d.z,yaw:d.yaw,speedMs:0,parkingBrake:true,inUnderground:d.ug,levelId:d.ug?(d.id==="N50"?"N-50":d.id):"Superficie"});
+      Object.assign(lhdUnit.physics.state,{x:d.x,y:d.y,z:d.z,yaw:d.yaw,speedMs:0,parkingBrake:true,inUnderground:d.ug,levelId:d.ug?(d.levelId||(d.id==="N50"?"N-50":d.id)):"Superficie"});
       showNotice(d.name+" · Freno de estacionamiento activado.");
     }
     const worldModal=document.getElementById("modal-world");
     const drawMap=()=>{
       const svg=document.getElementById("mine-map"),level=document.getElementById("map-level").value;
-      const bounds=mapUnderground?[950,-1250,1940,-790]:[-2500,-2500,2500,2500];
+      const bounds=mapUnderground?[850,-1310,1985,-760]:[-2500,-2500,2500,2500];
       const project=(x,z)=>[25+(x-bounds[0])/(bounds[2]-bounds[0])*750,20+(z-bounds[1])/(bounds[3]-bounds[1])*310];
       const line=(pts,color,w=3)=>'<polyline points="'+pts.map(p=>project(p.x,p.z).join(",")).join(" ")+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
       const spot=(p,label,color)=>{const [x,y]=project(p.x,p.z);return '<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="'+color+'"/><text x="'+(x+7)+'" y="'+(y-7)+'" fill="#e7e2d4" font-size="11">'+label+'</text>';};
       let content='<rect x="0" y="0" width="800" height="370" fill="#151b20"/>';
       if(mapUnderground){
-        for(const s of ugData.segments.filter(s=>s.levelId===level||s.id==="rampa_helicoidal"))content+=line(s.pts,s.levelId===level?"#b8a476":"#46535d",s.levelId===level?4:2);
+        for(const s of ugData.segments.filter(s=>s.levelId===level||s.id==="rampa_helicoidal"))content+=line(s.pts,s.type==="turnout"?"#5ac8cd":s.levelId===level?"#b8a476":"#46535d",s.type==="turnout"?7:s.levelId===level?4:2);
         for(const st of ugData.stopes.filter(s=>s.levelId===level))content+=spot(st,st.id,"#c98547");
         for(const r of ugData.refuges.filter(s=>s.levelId===level))content+=spot(r,r.id,"#6ee7a0");
+        for(const b of ugData.maneuverBays.filter(s=>s.levelId===level))content+=spot(b,"GIRO "+b.code,"#5ac8cd");
       }else{
         content+=line(pitRoad,"#d7a85e",5);
         for(const b of WORLD_CONFIG.infrastructure)content+=spot(b,b.id,"#9facae");
@@ -923,7 +925,7 @@
       document.getElementById("map-level").style.display=mapUnderground?"":"none";
       document.getElementById("fleet-buttons").innerHTML=[...equipMgr.units.values()].map(u=>'<button class="btn '+(u===lhdUnit?'accent':'')+'" data-unit="'+u.spec.id+'">'+u.spec.name+'</button>').join("");
       document.querySelectorAll("[data-unit]").forEach(btn=>btn.onclick=()=>{selectUnit(btn.dataset.unit);mapUnderground=lhdUnit.physics.state.inUnderground;drawMap();});
-      document.getElementById("sector-buttons").innerHTML=destinations.filter(d=>d.ug===mapUnderground).map(d=>'<button class="btn" data-sector="'+d.id+'">'+d.name+'</button>').join("");
+      document.getElementById("sector-buttons").innerHTML=destinations.filter(d=>d.ug===mapUnderground&&(!d.bay||d.levelId===level)).map(d=>'<button class="btn" data-sector="'+d.id+'">'+d.name+'</button>').join("");
       document.querySelectorAll("[data-sector]").forEach(btn=>btn.onclick=()=>{const d=destinations.find(d=>d.id===btn.dataset.sector);if(d.ug&&!lhdUnit.spec.audited.undergroundCompatible){document.getElementById("operation-help").textContent="Escoge el Scooptram LHD para ingresar al subterráneo.";return;}travel(d.id);worldModal.classList.remove("open");mobileUI.setPanelOpen(false);});
       const goals=[["DESCARGA_ENTRENAMIENTO_N50","N-50 · Entrenamiento",56],["TRANSFER_N-100","N-100 · Producción",100],["TRANSFER_N-150","N-150 · Producción",100],["TRANSFER_N-200","N-200 · Producción",100],["TRANSFER_RAJO","Rajo · Transferencia",100],["STOCKPILE_MINERAL_SUP","Planta · Mineral",90]];
       document.getElementById("production-goals").innerHTML=goals.map(([id,name,target])=>{const mass=materialSystem.dumpZones.get(id)?.oreTonnes||0;return '<div style="padding:8px;background:#1e2930;border:1px solid #40514c;border-radius:7px;font-size:12px"><b>'+name+'</b><div style="color:#b8dea6;margin:5px 0">'+mass.toFixed(1)+' / '+target+' t'+(mass>=target?' · CUMPLIDO':'')+'</div><progress style="width:100%;accent-color:#c5a64a" max="'+target+'" value="'+Math.min(mass,target)+'"></progress></div>';}).join("");
@@ -1073,7 +1075,7 @@
       for (let i = 0; i < 20; i++) {
         const p = camera.position;
         const env = collision.findNearestUndergroundEnvelope(p.x, p.y, p.z);
-        if (env && env.kind === "tunnel" && env.horizDist < env.rawHalfWidth - 0.45
+        if (env && env.kind === "tunnel" && (env.wallMarginM??(env.rawHalfWidth-env.horizDist))>.45
             && p.y >= env.floorY + 0.35 && p.y <= env.ceilingY - 0.2) break;
         camera.position.lerp(cameraAnchor, 0.35);
       }
@@ -1101,8 +1103,8 @@
         if (s.inUnderground) constrainUndergroundCamera(s);
         camera.lookAt(s.x, s.y + 1.5, s.z);
       } else {
-        const chase = s.inUnderground ? 10 : 11.5;
-        camera.position.set(s.x - fwdX * chase, s.y + (s.inUnderground ? 3.35 : 4.2), s.z - fwdZ * chase);
+        const chase = s.inUnderground ? 11.5 : 11.5;
+        camera.position.set(s.x - fwdX * chase, s.y + (s.inUnderground ? 4.2 : 4.2), s.z - fwdZ * chase);
         if (s.inUnderground) constrainUndergroundCamera(s);
         camera.lookAt(s.x + fwdX * 3.5, s.y + 1.7, s.z + fwdZ * 3.5);
       }

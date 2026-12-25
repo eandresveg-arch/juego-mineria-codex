@@ -70,7 +70,7 @@ export function validateMachinery(baseDir, collisionSystem, excavationSystem, sa
   const bullSpec = EQUIPMENT_CATALOG.find(e => e.id === "bulldozer");
   push(
     "Prueba Unitaria",
-    "Verificación de gálibo 1:1 en galerías mínimas (4.85×4.79 m)",
+    "Verificación de gálibo 1:1 y autorización de equipos UG",
     lhdSpec.audited.widthM < 4.5 && lhdSpec.audited.heightM < 4.0 && lhdSpec.audited.undergroundCompatible && !bullSpec.audited.undergroundCompatible,
     `LHD ${lhdSpec.audited.widthM}×${lhdSpec.audited.heightM}×${lhdSpec.audited.lengthM} m (APTO UG) | Bulldozer ${bullSpec.audited.widthM} m ancho (SOLO SUPERFICIE)`
   );
@@ -81,9 +81,8 @@ export function validateMachinery(baseDir, collisionSystem, excavationSystem, sa
   lhd.physics.toggleIgnition();
   lhd.physics.toggleParkingBrake();
   // Colocar en galería recta de entrenamiento N-50 y conducir hacia la curva e intersección
-  lhd.physics.state.x = 1090;
-  lhd.physics.state.y = -50;
-  lhd.physics.state.z = -1020;
+  const start=collisionSystem.ug.trainingSector.parkingPos;
+  Object.assign(lhd.physics.state,start);
   lhd.physics.state.yaw = -Math.PI * 0.5;
   lhd.physics.state.inUnderground = true;
 
@@ -100,7 +99,7 @@ export function validateMachinery(baseDir, collisionSystem, excavationSystem, sa
     }
     maxSweptW = Math.max(maxSweptW, lhd.physics.clearance.sweptWidthM);
   }
-  const movedM = Math.hypot(lhd.physics.state.x - x0, lhd.physics.state.z + 1020);
+  const movedM = Math.hypot(lhd.physics.state.x - x0, lhd.physics.state.z - start.z);
   const wheelSpin = Math.abs(lhd.physics.state.wheelSpinRad);
   const steerRad = Math.abs(lhd.physics.state.steerAngleRad);
   const envOk = lhd.physics.clearance.rearCorners.length === 4 && lhd.physics.clearance.frontCorners.length === 4;
@@ -122,7 +121,7 @@ export function validateMachinery(baseDir, collisionSystem, excavationSystem, sa
     `Brazo=${(boomVal * 57.3).toFixed(1)}° · Vástago=${rodExt} m · Presión pico=${peakPress.toFixed(0)} bar (sim.) · Caudal=${peakFlow.toFixed(0)} L/min`
   );
 
-  // 5. Simulación Automatizada: Bloqueo de colisión por gálibo (Bulldozer 5.14 m en galería 5 m)
+  // 5. Simulación Automatizada: Restricción de acceso subterráneo (Bulldozer solo superficie)
   const bull = mgr.selectEquipment("bulldozer");
   bull.physics.state.x = 1280; bull.physics.state.y = -50; bull.physics.state.z = -1060;
   bull.physics.state.inUnderground = true;
@@ -131,7 +130,7 @@ export function validateMachinery(baseDir, collisionSystem, excavationSystem, sa
   mgr.update(0.1, { throttle: 1.0 });
   push(
     "Simulación Automatizada",
-    "Bloqueo de colisión por gálibo (Bulldozer 5.14 m en galería 5 m)",
+    "Restricción de acceso subterráneo (Bulldozer solo superficie)",
     bull.physics.state.collided && bull.physics.state.speedMs === 0,
     `Colisión activada=${bull.physics.state.collided} · Velocidad detenida=${bull.physics.state.speedMs} m/s`
   );

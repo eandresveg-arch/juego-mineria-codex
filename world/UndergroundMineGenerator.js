@@ -16,6 +16,7 @@ export class UndergroundMineGenerator {
     this.stopes = [];
     this.alcoves = [];
     this.refuges = [];
+    this.maneuverBays = [];
     this.trainingSector = null;
     this.totalLinearMeters = 0;
   }
@@ -25,6 +26,7 @@ export class UndergroundMineGenerator {
     this.stopes = [];
     this.alcoves = [];
     this.refuges = [];
+    this.maneuverBays = [];
 
     const p = this.cfg.portal;
     const cx = this.cfg.spiralCenter.x;
@@ -41,7 +43,7 @@ export class UndergroundMineGenerator {
         z: p.z + (cz - p.z) * t,
       });
     }
-    this._addSegment("rampa_acceso", "ramp", "N0", portalApproach, 5.2, 5.0, "shotcrete");
+    this._addSegment("rampa_acceso", "ramp", "N0", portalApproach, this.cfg.rampSectionM.width, this.cfg.rampSectionM.height, "shotcrete");
 
     // 2. Rampa Helicoidal principal bajando hasta -200 m (pendiente ~11%)
     const spiralPts = [];
@@ -57,7 +59,7 @@ export class UndergroundMineGenerator {
         z: cz + Math.sin(a) * R,
       });
     }
-    this._addSegment("rampa_helicoidal", "ramp", "ALL", spiralPts, 5.2, 5.0, "mixto");
+    this._addSegment("rampa_helicoidal", "ramp", "ALL", spiralPts, this.cfg.rampSectionM.width, this.cfg.rampSectionM.height, "mixto");
 
     // 3. Galerías horizontales únicas por nivel (circuitos + frentes de expansión)
     const levelConfigs = [
@@ -80,13 +82,13 @@ export class UndergroundMineGenerator {
       // Drive from the spiral towards its interior, then east to the main drift.
       const radial=Math.atan2(joint.z-cz,joint.x-cx);
       const connector=[joint,{x:cx+Math.cos(radial)*(R-30),y:lv.y,z:cz+Math.sin(radial)*(R-30)},{x:cx+R,y:lv.y,z:cz}];
-      this._addSegment(`enlace_${lv.id}`,"ramp",lv.id,connector,6.2,5.2,"shotcrete");
+      this._addSegment(`enlace_${lv.id}`,"ramp",lv.id,connector,8.5,6.2,"shotcrete");
       const basePts = [
         { x: cx + R, y: lv.y, z: cz },
         { x: cx + R + 180, y: lv.y, z: cz },
         { x: cx + R + lv.loopX, y: lv.y, z: cz + Math.sin(lv.angle) * 90 },
       ];
-      this._addSegment(`gal_ppal_${lv.id}`, "transport", lv.id, basePts, 5.2, 5.0, lIdx < 2 ? "shotcrete" : "pernos_malla");
+      this._addSegment(`gal_ppal_${lv.id}`, "transport", lv.id, basePts, 8.0, 6.2, lIdx < 2 ? "shotcrete" : "pernos_malla");
 
       const x0 = cx + R + 140;
       const x1 = cx + R + lv.loopX;
@@ -94,7 +96,7 @@ export class UndergroundMineGenerator {
       const z1 = cz + lv.loopZ * 0.5;
       // Reconstrucción geométrica localizada de esquinas del circuito con chaflán de 14 m
       // para garantizar radio de giro del LHD (9.895 m) sin interferencia de cajas
-      const ch = 14;
+      const ch = 22;
       const loopPts = [
         { x: x0 + ch, y: lv.y, z: z0 },
         { x: x1 - ch, y: lv.y, z: z0 },
@@ -106,13 +108,13 @@ export class UndergroundMineGenerator {
         { x: x0,      y: lv.y, z: z0 + ch },
         { x: x0 + ch, y: lv.y, z: z0 },
       ];
-      this._addSegment(`circuito_${lv.id}`, "production", lv.id, loopPts, 5.2, 5.0, "pernos_malla");
+      this._addSegment(`circuito_${lv.id}`, "production", lv.id, loopPts, 7.8, 6.1, "pernos_malla");
 
       const expPts = [
         { x: x1, y: lv.y, z: cz },
         { x: x1 + 110 + lIdx * 20, y: lv.y, z: cz + (lIdx % 2 === 0 ? -45 : 55) },
       ];
-      this._addSegment(`exp_${lv.id}`, "exploration", lv.id, expPts, 5.0, 4.9, "roca_natural");
+      this._addSegment(`exp_${lv.id}`, "exploration", lv.id, expPts, 7.2, 6.0, "roca_natural");
 
       for (let s = 0; s < lv.stopeCount; s++) {
         const frac = (s + 1) / (lv.stopeCount + 1);
@@ -121,7 +123,7 @@ export class UndergroundMineGenerator {
           { x: sx, y: lv.y, z: z0 },
           { x: sx, y: lv.y, z: z1 },
         ];
-        this._addSegment(`crucero_${lv.id}_${s + 1}`, "crosscut", lv.id, crosscutPts, 5.2, 5.0, "roca_natural");
+        this._addSegment(`crucero_${lv.id}_${s + 1}`, "crosscut", lv.id, crosscutPts, 7.2, 6.0, "roca_natural");
 
         this.stopes.push({
           id: `CS-${String(stopeIdx).padStart(2, "0")}`,
@@ -142,11 +144,11 @@ export class UndergroundMineGenerator {
       alcoveTypes.forEach((t, aIdx) => {
         const ax = x0 + 20 + aIdx * (x1-x0-40)/4;
         const az = z1 + 26;
-        this._addSegment(`estocada_${lv.id}_${t}`,"alcove",lv.id,[{x:ax,y:lv.y,z:z1},{x:ax,y:lv.y,z:az+5}],5.8,5.1,"shotcrete");
+        this._addSegment(`estocada_${lv.id}_${t}`,"alcove",lv.id,[{x:ax,y:lv.y,z:z1},{x:ax,y:lv.y,z:az+5}],7.8,6.1,"shotcrete");
         this.alcoves.push({ id: `EST_${lv.id}_${t}`, type: t, levelId: lv.id, x: ax, y: lv.y, z: az });
       });
 
-      this._addSegment(`estocada_refugio_${lv.id}`,"alcove",lv.id,[{x:x0+45,y:lv.y,z:z0},{x:x0+45,y:lv.y,z:z0-34}],6.1,5.0,"shotcrete");
+      this._addSegment(`estocada_refugio_${lv.id}`,"alcove",lv.id,[{x:x0+45,y:lv.y,z:z0},{x:x0+45,y:lv.y,z:z0-34}],7.2,6.0,"shotcrete");
       this.refuges.push({
         id: `REF-${String(refugeIdx).padStart(2, "0")}`,
         code: `R-${refugeIdx}`,
@@ -156,7 +158,25 @@ export class UndergroundMineGenerator {
         z: z0 - 24,
       });
       refugeIdx++;
+
+      // Four clear maneuver chambers per production level, independent of
+      // equipment/service niches. A full-width mouth connects to existing haulage.
+      this._addManeuverBay(lv.id,"ACCESO",{x:cx+R+30,y:lv.y,z:cz},0,1);
+      this._addManeuverBay(lv.id,"NORTE",{x:x0+(x1-x0)*.72,y:lv.y,z:z0},0,-1);
+      this._addManeuverBay(lv.id,"ESTE",{x:x1,y:lv.y,z:cz+lv.loopZ*.28},1,0);
+      const ea=expPts[0],eb=expPts[1],edx=eb.x-ea.x,edz=eb.z-ea.z,el=Math.hypot(edx,edz);
+      this._addManeuverBay(lv.id,"FRENTE",{x:ea.x+edx*.62,y:lv.y,z:ea.z+edz*.62},edz/el,-edx/el);
     });
+    // Lay-bys on the access ramp and on the outside of the spiral, avoiding
+    // the entrance and level connections. Bay floor matches the ramp at mouth.
+    for(const [n,t] of [.40,.75].entries()){
+      const k=Math.round(16*t),p=portalApproach[k],dx=portalApproach[k+1].x-portalApproach[k-1].x,dz=portalApproach[k+1].z-portalApproach[k-1].z,l=Math.hypot(dx,dz);
+      this._addManeuverBay("N0","RAMPA-"+(n+1),p,-dz/l,dx/l);
+    }
+    for(const [n,k] of [9,22,36,50,64,79].entries()){
+      const p=spiralPts[k],dx=p.x-cx,dz=p.z-cz,l=Math.hypot(dx,dz);
+      this._addManeuverBay("ALL","ESPIRAL-"+(n+1),p,dx/l,dz/l);
+    }
 
     // 4. Sector de Entrenamiento Operativo LHD en Nivel -50 (integrado a gal_ppal_N-50)
     // Galería recta + curva amplia + intersección reconstruida (6.4 m) + rampa corta + estocada
@@ -167,7 +187,7 @@ export class UndergroundMineGenerator {
       { x: cx + R + 118, y: trY, z: cz - 38 },
       { x: cx + R + 118, y: trY, z: cz - 68 },
     ];
-    this._addSegment("gal_entrenamiento_N50", "training", "N-50", trPts, 5.4, 5.0, "shotcrete");
+    this._addSegment("gal_entrenamiento_N50", "training", "N-50", trPts, 8.0, 6.2, "shotcrete");
 
     // Intersección reconstruida con sobreancho (6.4 m) hacia estocada de descarga y rampa corta (-7%)
     const trBranch = [
@@ -175,7 +195,7 @@ export class UndergroundMineGenerator {
       { x: cx + R + 92,  y: trY,      z: cz + 18 },
       { x: cx + R + 112, y: trY - 2.2, z: cz + 44 },
     ];
-    this._addSegment("rampa_entrenamiento_N50", "training_ramp", "N-50", trBranch, 6.2, 5.1, "shotcrete");
+    this._addSegment("rampa_entrenamiento_N50", "training_ramp", "N-50", trBranch, 8.5, 6.2, "shotcrete");
 
     this.alcoves.push({
       id: "EST_ENTRENAMIENTO_PARKING_N50",
@@ -195,7 +215,7 @@ export class UndergroundMineGenerator {
       intersectionPos: { x: cx + R + 82, y: trY, z: cz },
       markers: [
         { id: "MK-1", label: "1. Estacionamiento LHD", x: cx + R + 30, y: trY, z: cz },
-        { id: "MK-2", label: "2. Intersección Ampliada (6.2 m)", x: cx + R + 82, y: trY, z: cz },
+        { id: "MK-2", label: "2. Intersección Ampliada (8.5 m)", x: cx + R + 82, y: trY, z: cz },
         { id: "MK-3", label: "3. Curva Amplia N-50", x: cx + R + 108, y: trY, z: cz - 24 },
         { id: "MK-4", label: "4. Acopio Mineral Fragmentado (180 t)", x: cx + R + 118, y: trY, z: cz - 62 },
         { id: "MK-5", label: "5. Punto Descarga / Transferencia N-50", x: cx + R + 108, y: trY - 1.9, z: cz + 40 },
@@ -215,10 +235,22 @@ export class UndergroundMineGenerator {
       stopes: this.stopes,
       alcoves: this.alcoves,
       refuges: this.refuges,
+      maneuverBays: this.maneuverBays,
       trainingSector: this.trainingSector,
       totalLinearMeters: Math.round(this.totalLinearMeters),
       totalLinearKm: Number((this.totalLinearMeters / 1000).toFixed(2)),
     };
+  }
+
+  _addManeuverBay(levelId,code,mouth,dx,dz){
+    const {width,height,length}=this.cfg.maneuverBay, norm=Math.hypot(dx,dz)||1;
+    dx/=norm;dz/=norm;
+    const end={x:mouth.x+dx*length,y:mouth.y,z:mouth.z+dz*length};
+    const id=`maniobra_${levelId}_${code}`;
+    this._addSegment(id,"turnout",levelId,[{...mouth},end],width,height,"pernos_malla");
+    this.maneuverBays.push({id,levelId,code,mouth:{...mouth},end,dx,dz,width,height,length,
+      x:mouth.x+dx*length*.58,y:mouth.y,z:mouth.z+dz*length*.58,
+      yaw:Math.atan2(-dx,-dz)});
   }
 
   _addSegment(id, type, levelId, pts, width, height, fortType) {

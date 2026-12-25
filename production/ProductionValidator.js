@@ -41,9 +41,7 @@ export function validateProductiveCycle(ugData, collisionSystem, excavationSyste
   );
 
   // 2. Prueba Unitaria: Prohibición de cargar material inexistente
-  lhd.physics.state.x = 1090;
-  lhd.physics.state.y = -50;
-  lhd.physics.state.z = -1020;
+  Object.assign(lhd.physics.state,ugData.trainingSector.parkingPos,{pitch:0,steerAngleRad:0});
   lhd.physics.state.inUnderground = true;
   lhd.physics.toggleIgnition();
   lhd.physics.toggleParkingBrake();
@@ -58,7 +56,7 @@ export function validateProductiveCycle(ugData, collisionSystem, excavationSyste
   // 3. Simulación Automatizada: Aceleración vacío (referencia) vs cargado
   lhd.physics.state.speedMs = 0;
   lhd.physics.state.yaw = -Math.PI * 0.5; // +X por galería de entrenamiento N-50
-  mgr.update(1.0, { throttle: 1.0, steer: 0 });
+  for(let i=0;i<20;i++)mgr.update(.05,{throttle:1,steer:.28});
   const speedEmpty1s = lhd.physics.state.speedMs;
 
   // 4. Simulación Automatizada: Acercamiento a acopio N-50 y carguío progresivo real
@@ -88,9 +86,7 @@ export function validateProductiveCycle(ugData, collisionSystem, excavationSyste
   );
 
   // 5. Simulación Automatizada: Variación de comportamiento físico e hidráulico bajo carga + multitouch simultáneo
-  lhd.physics.state.x = 1090;
-  lhd.physics.state.y = -50;
-  lhd.physics.state.z = -1020;
+  Object.assign(lhd.physics.state,ugData.trainingSector.parkingPos,{pitch:0,steerAngleRad:0});
   lhd.physics.state.yaw = -Math.PI * 0.5;
   lhd.physics.state.speedMs = 0;
   // Conducción + articulación + levante de brazo simultáneos (simula multitouch)

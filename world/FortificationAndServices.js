@@ -34,6 +34,9 @@ export class FortificationAndServices {
       const pts = seg.samples;
       if (!pts || pts.length < 2) continue;
 
+      const hw=(seg.width||5.2)*.5,h=seg.height||5;
+      const wall=hw-.18,ductX=hw*.63;
+      const roofY=x=>h*(.63+.37*Math.sqrt(Math.max(0,1-(x/hw)**2)));
       let accDist = 0;
       let nextBolt = 3.0;
       let nextArch = 9.0;
@@ -55,9 +58,9 @@ export class FortificationAndServices {
         // 1. Ventilation flexible duct (upper-left crown, outside 4.2m vehicle clearance)
         if (this.config.enableVentDuct && (seg.type === "ramp" || seg.type === "transport" || seg.type === "production")) {
           ventDucts.push({
-            x: mid.x - rx * 1.65,
-            y: mid.y + 4.25,
-            z: mid.z - rz * 1.65,
+            x: mid.x - rx * ductX,
+            y: mid.y + roofY(ductX)-.46,
+            z: mid.z - rz * ductX,
             len,
             yaw,
             pitch: Math.asin(Math.max(-1, Math.min(1, ty))),
@@ -66,9 +69,9 @@ export class FortificationAndServices {
 
         // 2. Utility pipes & power tray (right wall, y = 2.2..3.1 m)
         if (this.config.enablePipes && seg.type !== "exploration") {
-          waterPipes.push({ x: mid.x + rx * 2.25, y: mid.y + 2.25, z: mid.z + rz * 2.25, len, yaw });
-          airPipes.push({   x: mid.x + rx * 2.25, y: mid.y + 2.65, z: mid.z + rz * 2.25, len, yaw });
-          powerTrays.push({ x: mid.x + rx * 2.20, y: mid.y + 3.15, z: mid.z + rz * 2.20, len, yaw });
+          waterPipes.push({ x: mid.x + rx * wall, y: mid.y + 2.25, z: mid.z + rz * wall, len, yaw });
+          airPipes.push({   x: mid.x + rx * wall, y: mid.y + 2.65, z: mid.z + rz * wall, len, yaw });
+          powerTrays.push({ x: mid.x + rx * (wall-.05), y: mid.y + 3.15, z: mid.z + rz * (wall-.05), len, yaw });
         }
 
         accDist += len;
@@ -77,8 +80,8 @@ export class FortificationAndServices {
         if (this.config.enableBolts && seg.fortType !== "roca_natural" && accDist >= nextBolt) {
           nextBolt += this.config.boltSpacingM;
           // 3 bolts across the crown arch
-          [-1.7, 0, 1.7].forEach((offset, idx) => {
-            const by = idx === 1 ? 4.85 : 4.25;
+          (seg.type==="turnout"?[-.82,-.55,-.27,0,.27,.55,.82]:[-.67,0,.67]).map(v=>v*hw).forEach((offset, idx) => {
+            const by = roofY(Math.abs(offset))-.07;
             bolts.push({
               x: b.x + rx * offset,
               y: b.y + by,
@@ -93,13 +96,13 @@ export class FortificationAndServices {
         // 4. Steel arches (marcos metálicos) in ramps and high-stress zones
         if (this.config.enableArches && (seg.type === "ramp" || seg.fortType === "shotcrete") && accDist >= nextArch) {
           nextArch += this.config.archSpacingM;
-          arches.push({ x: b.x, y: b.y, z: b.z, yaw });
+          arches.push({ x: b.x, y: b.y, z: b.z, yaw, width:hw*2,height:h });
         }
 
         // 5. Industrial LED luminaires along crown
         if (this.config.enableLights && accDist >= nextLight) {
           nextLight += this.config.lightSpacingM;
-          lights.push({ x: b.x + rx * 0.75, y: b.y + 4.55, z: b.z + rz * 0.75, levelId: seg.levelId });
+          for(const off of seg.type==="turnout"?[-hw*.55,0,hw*.55]:[hw*.33])lights.push({x:b.x+rx*off,y:b.y+roofY(Math.abs(off))-.36,z:b.z+rz*off,levelId:seg.levelId});
         }
       }
     }

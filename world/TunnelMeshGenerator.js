@@ -126,6 +126,7 @@ export class TunnelMeshGenerator {
       levelId: segment.levelId,
       type: segment.type,
       fortType: segment.fortType,
+      width,height,
       samples,
       radialSegs, oreRings, detailedProfile:detail,
       positions: new Float32Array(positions),

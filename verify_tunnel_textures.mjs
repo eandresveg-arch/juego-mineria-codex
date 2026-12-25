@@ -37,7 +37,7 @@ for(const seg of ug.segments){
   const y=(a.y+b.y)/2,p=new THREE.Vector3((a.x+b.x)/2,y+2.2,(a.z+b.z)/2),mesh=new THREE.Mesh(g,m);
   const f=new THREE.Raycaster(p,new THREE.Vector3(0,-1,0),0,10).intersectObject(mesh)[0],r=new THREE.Raycaster(p,new THREE.Vector3(0,1,0),0,10).intersectObject(mesh)[0];
   assert(f&&r,seg.id+" orientación incorrecta");
-  assert(Math.abs(f.point.y-y)<.08&&f.face.normal.y>.9,seg.id+" piso");assert(r.point.y-y>=4.3&&r.point.y-y<6.5&&r.face.normal.y<-.8,seg.id+" corona");
+  assert(Math.abs(f.point.y-y)<.08&&f.face.normal.y>.9,seg.id+" piso");assert(r.point.y-y>=4.3&&r.point.y-y<seg.height*1.32&&r.face.normal.y<-.8,seg.id+" corona");
   maxFloor=Math.max(maxFloor,Math.abs(f.point.y-y));minCrown=Math.min(minCrown,r.point.y-y);maxCrown=Math.max(maxCrown,r.point.y-y);n++;g.dispose();
 }
 console.log("PASS "+n+" galerías detalladas: ancho mín "+minW.toFixed(2)+" m, corona "+minCrown.toFixed(2)+"–"+maxCrown.toFixed(2)+" m, error piso "+maxFloor.toFixed(3)+" m.");

@@ -105,7 +105,7 @@ function surfaceScene(terrain,cfg,texture){
     }
   }
   const portal=cfg.underground.portal,p=new THREE.Group();p.position.set(portal.x,portal.y,portal.z);p.rotation.y=-.77;
-  box(p,1.2,6.0,4,-3.25,3,0,concrete);box(p,1.2,6,4,3.25,3,0,concrete);box(p,7.7,1.1,4,0,5.8,0,concrete);sign(p,"CERRO GRIS · PORTAL N0",0,5.8,2.06,0,6);root.add(p);
+  box(p,1.2,7,4,-4.65,3.5,0,concrete);box(p,1.2,7,4,4.65,3.5,0,concrete);box(p,10.5,1.1,4,0,6.95,0,concrete);sign(p,"CERRO GRIS · PORTAL N0",0,6.95,2.06,0,8);root.add(p);
   return root;
 }
 // Spatial index for junction opening. Triangles wholly inside another nominal void are culled.
@@ -122,7 +122,9 @@ function voidIndex(segments){
       const t=((x-a.x)*dx+(z-a.z)*dz)/den;
       if(t<-.01||t>1.01)continue;
       const f=clamp(t,0,1),d=Math.hypot(x-a.x-dx*f,z-a.z-dz*f),h=y-a.y-(b.y-a.y)*f;
-      if(d<s.width*.48&&h>(endpoint?-.2:.07)&&h<s.height*(d>s.width*.37?.79:.97))return true;
+      const hw=s.width*.5;
+      const roof=s.height*(.63+.37*Math.sqrt(Math.max(0,1-(d/hw)**2)));
+      if(d<hw-.035&&h>(endpoint?-.2:.045)&&h<roof-.035)return true;
     }return false;
   };
 }
@@ -146,7 +148,7 @@ function tunnelGeometries(data,s,inside,stopes){
       for(let k=i;k<i+6;k+=3){
         const aa=src[k]-offset,bb=src[k+1]-offset,dd=src[k+2]-offset;
         const a=aa*3,b=bb*3,d=dd*3,x=(p[a]+p[b]+p[d])/3,y=(p[a+1]+p[b+1]+p[d+1])/3,z=(p[a+2]+p[b+2]+p[d+2])/3;
-        if(!inside(x,y,z,s.id)&&!inStope(x,y,z))byMaterial[material].push(aa,bb,dd);
+        if(!inside(x,y,z,s.id)&&!inStope(x,y,z)&&!(floor&&s.type==="turnout"&&inside(x,y+.14,z,s.id)))byMaterial[material].push(aa,bb,dd);
       }
     }
     // Heading faces have their own planar UVs; no stretched tunnel-wall mapping.
@@ -177,7 +179,7 @@ function undergroundScene(ug,geo,surfaces){
   const gen=new TunnelMeshGenerator(geo),inside=voidIndex(ug.segments);
   const duct=surfaces.duct,steel=mat(0x5e6667,{metalness:.55}),blue=mat(0x275b78),red=mat(0x924335),glow=mat(0xeee4ca,{emissive:0xcfc4a3,emissiveIntensity:1.4}),yellow=mat(0xc3a02e),panel=mat(0x353c3b);
   const pipeGeo=new THREE.CylinderGeometry(1,1,1,10);pipeGeo.rotateX(Math.PI/2);
-  const arc=new THREE.TorusGeometry(2.28,.075,5,20,Math.PI);arc.rotateZ(0);arc.translate(0,2.58,0);
+  const arc=new THREE.TorusGeometry(2.28,.075,5,24,Math.PI);arc.scale(1,.80,1);arc.translate(0,3.15,0);
   const ductBandGeo=new THREE.TorusGeometry(.342,.019,4,12),bandMat=mat(0x776d41,{metalness:.36});
   const gravelGeo=new THREE.DodecahedronGeometry(1,0);
   const gravelMat=surfaces.rock.clone();gravelMat.vertexColors=false;gravelMat.color.setHex(0x99958a);
@@ -219,7 +221,7 @@ function undergroundScene(ug,geo,surfaces){
     const rubble=batch(root,gravelGeo,gravelMat,stones,(d,p)=>{d.position.set(p.x,p.y+p.scale*.25,p.z);d.rotation.set(p.r*4,p.yaw,p.r*2);d.scale.set(p.scale*1.3,p.scale*.6,p.scale);});
     const wetPatches=batch(root,puddleGeo,puddleMat,puddles,(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.order="YXZ";d.rotation.set(-p.pitch,p.yaw,0);d.scale.set(p.scale,1,p.scale*1.9);});
     if(rubble)details.push(rubble);if(wetPatches)details.push(wetPatches);
-    batch(root,arc,steel,valid(sv.arches),(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.y=p.yaw;});
+    batch(root,arc,steel,valid(sv.arches),(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.y=p.yaw;d.scale.set(p.width/5,p.height/5,1);});
     batch(root,new THREE.BoxGeometry(.18,.06,.18),steel,valid(sv.bolts),(d,p)=>{d.position.set(p.x,p.y-.12,p.z);});
     const fixtures=valid(sv.lights);lights.push(...fixtures);
     batch(root,new THREE.BoxGeometry(.42,.12,.85),glow,fixtures,(d,p)=>{d.position.set(p.x,p.y-.2,p.z);});
@@ -248,6 +250,15 @@ function undergroundScene(ug,geo,surfaces){
     if(a.type!=="estacionamiento"){box(g,1.1,1.8,2.6,a.x+1.25,a.y+.9,a.z, a.type==="electrica"?yellow:steel);for(let i=0;i<3;i++)box(g,.15,.18,.16,a.x+.66,a.y+1.4,a.z-.6+i*.5,glow);}
     sign(g,a.type.toUpperCase(),a.x,a.y+3.3,a.z-2,0,2.4);
   }
+  for(const b of ug.maneuverBays||[]){
+    const yaw=Math.atan2(-b.dx,-b.dz),rx=b.dz,rz=-b.dx;
+    // Signage is overhead/near the walls, not in the vehicle swept area.
+    sign(root,"ESTOCADA DE GIRO · "+b.width+" m",b.mouth.x+b.dx*3,b.mouth.y+4.9,b.mouth.z+b.dz*3,yaw,5.1,"#17424f");
+    sign(root,"GIRO 180° · MANTENER LIBRE",b.end.x-b.dx*.2,b.end.y+3.5,b.end.z-b.dz*.2,yaw,5.4,"#17424f");
+    // Small yellow reflectors along each side, no objects in the driving area.
+    const ref=[];for(const signSide of [-1,1])for(let t=8;t<b.length-2;t+=7)ref.push({x:b.mouth.x+b.dx*t+rx*signSide*(b.width/2-.21),y:b.y+1,z:b.mouth.z+b.dz*t+rz*signSide*(b.width/2-.21)});
+    batch(root,new THREE.BoxGeometry(.10,.20,.10),new THREE.MeshBasicMaterial({color:0xf6c54f}),ref,(d,p)=>d.position.set(p.x,p.y,p.z));
+  }
   for(const s of ug.segments.filter(x=>x.id.startsWith("enlace_"))){const p=s.pts.at(-1);sign(root,s.levelId,p.x,p.y+3.6,p.z+1.8,0,2.5);}
   for(const mk of ug.trainingSector.markers){sign(root,mk.id+" · "+mk.label.split(". ").at(-1).split(" (")[0],mk.x,mk.y+2.8,mk.z+2,0,2.4);}
   return {root,tunnelMeshes,lights,groups,details,materials:surfaces};
@@ -267,7 +278,7 @@ export function buildMineVisuals(scene,terrain,ug,geo,cfg){
     for(const mesh of underground.tunnelMeshes)mesh.visible=mesh.geometry.boundingSphere.distanceToPoint(camera.position)<165;
     if(++ticks%8===1){
       const near=underground.lights.map(p=>[p,Math.hypot(p.x-camera.position.x,p.y-camera.position.y,p.z-camera.position.z)]).filter(v=>v[1]<32).sort((a,b)=>a[1]-b[1]);
-      lamps.forEach((l,i)=>{if(!near[i]){l.intensity=0;return;}const p=near[i][0];l.position.set(p.x,p.y-.65,p.z);l.intensity=12;});
+      lamps.forEach((l,i)=>{if(!near[i]){l.intensity=0;return;}const p=near[i][0];l.position.set(p.x,p.y-.65,p.z);l.intensity=19;});
     }
   }};
 }

@@ -35,7 +35,7 @@ for (const seg of ug.segments) {
   const floorError = Math.abs(floor.point.y - nominalY);
   const crownHeight = roof.point.y - nominalY;
   assert.ok(floorError < 0.08 && floor.face.normal.y > 0.9, seg.id + ": piso invertido");
-  assert.ok(crownHeight > 4.3 && crownHeight < 6.5 && roof.face.normal.y < -0.9, seg.id + ": corona invertida");
+  assert.ok(crownHeight > 4.3 && crownHeight < seg.height*1.32 && roof.face.normal.y < -0.9, seg.id + ": corona invertida");
   maxFloorError = Math.max(maxFloorError, floorError);
   minCrown = Math.min(minCrown, crownHeight);
   tris += g.index.count / 3;

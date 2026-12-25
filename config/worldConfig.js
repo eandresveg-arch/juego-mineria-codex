@@ -33,7 +33,10 @@ export const WORLD_CONFIG = {
   },
   underground: {
     portal: { x: 480, y: 0, z: -560 },
-    rampSectionM: { width: 5.0, height: 5.0 },
+    rampSectionM: { width: 8.0, height: 6.2 },
+    transportSectionM: { width: 8.0, height: 6.2 },
+    productionSectionM: { width: 7.2, height: 6.0 },
+    maneuverBay: { width: 26, height: 6.4, length: 36 },
     rampGradePct: 11.0,   // 10..12%
     developedDepthM: 200,
     levels: [
@@ -44,7 +47,7 @@ export const WORLD_CONFIG = {
       { id: "N-200",depthY: -200, name: "Nivel -200",              role: "Producción y expansión futura" },
     ],
     targetLinearKmMin: 8.0,
-    targetLinearKmMax: 12.0,
+    targetLinearKmMax: 14.5,
     spiralCenter: { x: 1120, z: -1060 },
     spiralRadiusM: 145,
     ventilationRaise: { x: 1420, z: -1550, radiusM: 2.5 },

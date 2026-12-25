@@ -171,7 +171,7 @@ export class EquipmentPhysics {
       const cEnv = this.collision.findNearestUndergroundEnvelope(pt.x, ny + 1.4, pt.z);
       if (!cEnv) return;
       const hw = cEnv.rawHalfWidth || (cEnv.halfWidth + 0.65);
-      const margin = hw - cEnv.horizDist;
+      const margin = cEnv.wallMarginM ?? (hw - cEnv.horizDist);
       if (margin < minWallDist) minWallDist = margin;
       if (margin < 0.02) {
         if (isFront) frontHit = true;
@@ -209,6 +209,7 @@ export class EquipmentPhysics {
 
     // 1. Dirección progresiva y tasa de articulación
     const prevSteer = s.steerAngleRad;
+    const prevYaw=s.yaw;
     const targetSteer = steerIn * p.maxSteerAngleRad;
     const steerResponsiveness = s.engineOn ? 4.2 : 0.0;
     s.steerAngleRad += (targetSteer - s.steerAngleRad) * Math.min(1, dt * steerResponsiveness);
@@ -304,7 +305,7 @@ export class EquipmentPhysics {
       const envProbe = this.collision.findNearestUndergroundEnvelope(nx, s.y + 1.4, nz);
       const inUG = s.inUnderground || (nearPortal && this.spec.audited.undergroundCompatible) || (envProbe && s.y < surfY - 2.5 && envProbe.horizDist<9 && this.spec.audited.undergroundCompatible);
 
-      if (inUG && envProbe && envProbe.horizDist <= 9.0) {
+      if (inUG && envProbe && envProbe.horizDist <= Math.max(9,envProbe.rawHalfWidth+1.0)) {
         const evalRes = this._evaluateUndergroundClearance(nx, s.y, nz, s.yaw, s.steerAngleRad);
         const env = evalRes.envCenter;
 
@@ -332,7 +333,16 @@ export class EquipmentPhysics {
           frontHit = evalRes.frontHit;
 
           const maxCenterOffset = Math.max(0.25, (env.rawHalfWidth || 2.5) - this.spec.audited.widthM * 0.5);
-          if ((rearHit || frontHit || env.horizDist > maxCenterOffset) && env.horizDist > 0.001) {
+          // At wide bays and intersections, test the union against the full
+          // articulated chassis. Reject a pose that worsens penetration; a
+          // damaged/old pose may still reverse itself out of a wall.
+          if(rearHit||frontHit){
+            const old=this._evaluateUndergroundClearance(s.x,s.y,s.z,prevYaw,prevSteer);
+            if(evalRes.minWallDist<-.025&&evalRes.minWallDist<old.minWallDist-.005){
+              rx=s.x;rz=s.z;s.yaw=prevYaw;s.steerAngleRad=prevSteer;s.speedMs=0;collided=true;
+            }
+          }
+          if (!collided && (rearHit || frontHit) && env.horizDist > 0.001) {
             // Corrección suave hacia el eje de la galería sin atravesar cajas de roca
             const clampDist = Math.min(env.horizDist, maxCenterOffset);
             const sc = clampDist / env.horizDist;
@@ -372,7 +382,7 @@ export class EquipmentPhysics {
             passable: evalRes.passable,
           };
         }
-      } else if(s.inUnderground && !nearPortal && envProbe && Math.abs(s.y-envProbe.floorY)<7 && envProbe.horizDist>9) {
+      } else if(s.inUnderground && !nearPortal && envProbe && Math.abs(s.y-envProbe.floorY)<7 && envProbe.horizDist>Math.max(9,envProbe.rawHalfWidth+1)) {
         s.speedMs=0;collided=true;frontHit=true;
       } else {
         // Superficie y Rajo Abierto

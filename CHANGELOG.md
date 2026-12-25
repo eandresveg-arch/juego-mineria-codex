@@ -1,3 +1,12 @@
+# v5.0.2 — Sobreancho y maniobras LHD
+
+- Galerías principales y rampas de 8 × 6,2 m; galerías productivas de 7,2–7,8 m, enlaces y descarga hasta 8,5 m. Chaflanes ampliados de 14 a 22 m.
+- 24 nuevas estocadas de maniobra: 16 en los cuatro niveles y 8 en accesos/rampa helicoidal. Cámara de 26 m de ancho, 36 m de largo y 6,4 m de alto.
+- Red de 13,11 km, 79 tramos incluidos raise. Señalización de giro, acceso rápido a cámaras de cada nivel y mapa con identificación de estocadas.
+- Colisiones usan unión de las envolventes, índice espacial y límites de frentes. Fortificación, portal y servicios escalados a la nueva sección. Se mantienen posiciones originales de producción y otros activos.
+- Prueba nueva: 24 giros completos del LHD sin colisiones, holgura mínima medida de 5,35 m durante maniobras ensayadas y 72 rayos de entrada sin obstrucción en las 24 bocas. Prueba CPU; no es una validación geotécnica ni visual en teléfono.
+- Se corrigió la referencia de aceleración vacía/cargada: ambas pruebas parten de una posición real y comparten los mismos pasos de simulación.
+
 # v5.0.1 — Materiales subterráneos y detalle de galerías
 
 - Seis materiales PBR procedurales locales de 512 × 512: roca tronada, mineralizada, shotcrete, malla electrosoldada, piso minero y manga textil. Color, normal y mapa empaquetado AO/rugosidad/metalness; variaciones litológicas y humedad.

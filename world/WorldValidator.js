@@ -55,7 +55,7 @@ export async function validateWorldFull(ugData, terrainGen, blockModel, geoModel
   const allMinH = Math.min(...allMeshes.map(m => m.metrics.minHeightM));
   push(
     "Geometría Subterránea",
-    "Extensión completa a 10,66 km de galerías (N0..N-200)",
+    "Extensión completa de galerías (N0..N-200)",
     allMeshes.length === ugData.segments.length && allMinW >= 4.2 && allMinH >= 4.3,
     `${allMeshes.length} tramos · ${totalTunnelTris.toLocaleString()} tris · minW=${allMinW} m, minH=${allMinH} m`
   );

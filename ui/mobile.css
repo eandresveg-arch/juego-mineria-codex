@@ -1,0 +1,150 @@
+/* Compact responsive controls. CSS pixels, rather than physical device pixels. */
+#mobile-bar, #menu-scrim, #menu-heading, #btn-hud-toggle, #hud-close, #ui-preview-label { display: none; }
+#diag-close { float: right; padding: 2px 8px; margin: 0 0 4px 8px; }
+#mobile-bar button, #top-bar button, .modal-card button { touch-action: manipulation; }
+#viewport, #joy-base, #touch-layer button { touch-action: none; }
+.modal-card, #load-log { touch-action: pan-y; }
+.modal-card input[type=range] { touch-action: auto; }
+.modal-card { max-height: min(88vh, 88dvh); overscroll-behavior: contain; }
+.load-card { max-height: 94dvh; overflow-y: auto; touch-action: pan-y; }
+#joy-base { flex: none; }
+#joy-base::before, #joy-base::after { position: absolute; top: 50%; transform: translateY(-50%); color: #e5c58b; font-size: 14px; pointer-events: none; }
+#joy-base::before { content: '‹'; left: 8px; }
+#joy-base::after { content: '›'; right: 8px; }
+.touch-quick { display: grid; grid-template-columns: repeat(2,1fr); gap: 5px; width: 100%; }
+.touch-actuators { display: grid; grid-template-columns: repeat(2,1fr); gap: 5px; }
+.touch-pedals { display: flex; flex-direction: column; gap: 5px; align-self: stretch; }
+.touch-pedals .t-btn { flex: 1; height: auto; }
+.t-btn { flex-direction: column; gap: 1px; line-height: 1.05; }
+.t-btn .arrow { line-height: 1; font-size: 16px; }
+.t-btn.is-on { border-color: var(--green); color: #bbf7d0; background: rgba(10,57,38,.85); }
+.t-btn.is-warning { border-color: var(--amber); color: #fde68a; background: rgba(75,46,10,.85); }
+body.mobile-ui {
+  --safe-left: max(7px, env(safe-area-inset-left));
+  --safe-right: max(7px, env(safe-area-inset-right));
+  --safe-top: max(5px, env(safe-area-inset-top));
+  --safe-bottom: max(7px, env(safe-area-inset-bottom));
+  --bar-h: 38px;
+  --control-w: min(clamp(42px, calc(7.5vw * var(--touch-scale)), 64px), calc((100vw - var(--safe-left) - var(--safe-right) - 28px) / 5));
+  --control-h: clamp(34px, calc(14dvh * var(--touch-scale)), 48px);
+  --joy-size: clamp(67px, calc(29dvh * var(--touch-scale)), 106px);
+  --space: 5px;
+  --left-w: max(var(--joy-size), calc(2 * var(--control-w) + var(--space)));
+  --right-w: calc(3 * var(--control-w) + 2 * var(--space));
+  --touch-lift: min(var(--touch-offset-y), max(0px, calc(100dvh - var(--safe-top) - var(--bar-h) - var(--safe-bottom) - 2 * var(--control-h) - var(--joy-size) - 24px)));
+}
+body.mobile-ui #mobile-bar {
+  position: fixed; z-index: 55; top: var(--safe-top); left: var(--safe-left); right: var(--safe-right);
+  display: flex; gap: 5px; align-items: center; min-width: 0; height: var(--bar-h);
+}
+#mobile-brand { display: flex; align-items: center; gap: 6px; min-width: 0; color: #ffe3a8; background: rgba(7,12,19,.88); border: 1px solid rgba(245,158,11,.4); padding: 5px 8px; border-radius: 8px; height: 100%; white-space: nowrap; }
+#mobile-brand strong { font-size: 11px; font-weight: 750; }
+#mobile-brand small { color: #94a3b8; font-size: 9px; }
+#mobile-status { display: flex; align-items: center; gap: 5px; min-width: 0; height: 100%; }
+#mobile-status span { background: rgba(7,12,19,.88); border: 1px solid rgba(148,163,184,.25); padding: 5px 6px; color: #d5dce7; font-size: 10px; border-radius: 7px; white-space: nowrap; }
+#mobile-bar .mobile-spacer { flex: 1; }
+#mobile-bar .btn { height: 100%; min-width: 37px; padding: 0 8px; border-radius: 8px; font-size: 11px; white-space: nowrap; backdrop-filter: none; background: rgba(8,14,22,.90); }
+#btn-fullscreen { font-size: 19px !important; line-height: 1; }
+#btn-mobile-menu { color: #ffe3a8; border-color: rgba(245,158,11,.65); }
+body.mobile-ui #top-bar { display: none; }
+body.mobile-ui.menu-open #menu-scrim { display: block; position: fixed; z-index: 60; inset: 0; background: rgba(2,6,14,.62); touch-action: manipulation; }
+body.mobile-ui.menu-open #top-bar {
+  display: block; z-index: 61; top: calc(var(--safe-top) + var(--bar-h) + 6px); right: var(--safe-right); left: auto;
+  width: min(420px, calc(100vw - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--bar-h) - 12px);
+  overflow-y: auto; overscroll-behavior: contain; padding: 11px; pointer-events: auto; touch-action: pan-y;
+  background: #111a26; border: 1px solid #425063; border-radius: 12px; box-shadow: 0 12px 32px #0008;
+}
+body.mobile-ui #menu-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; color: var(--amber); font-size: 13px; font-weight: 700; }
+body.mobile-ui #top-bar .bar-group { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-top: 6px; }
+body.mobile-ui #top-bar .pill { display: none; }
+body.mobile-ui #top-bar .btn { min-height: 40px; font-size: 12px; padding: 7px; white-space: normal; text-align: center; backdrop-filter: none; }
+body.mobile-ui #top-bar select { width: 100%; }
+body.mobile-ui #btn-hud-toggle { display: block; }
+body.mobile-ui #touch-layer .touch-cluster {
+  bottom: calc(var(--safe-bottom) + var(--touch-lift)); transform: none; gap: var(--space);
+}
+body.mobile-ui #touch-left { left: var(--safe-left); width: var(--left-w); }
+body.mobile-ui #touch-right { right: var(--safe-right); width: var(--right-w); gap: var(--space); }
+body.mobile-ui .touch-actuators { grid-template-columns: repeat(2,var(--control-w)); gap: var(--space); }
+body.mobile-ui .touch-pedals { width: var(--control-w); gap: var(--space); }
+body.mobile-ui .touch-quick { grid-template-columns: repeat(2,var(--control-w)); justify-content: center; gap: var(--space); }
+body.mobile-ui .t-btn { width: var(--control-w); height: var(--control-h); min-width: 0; padding: 2px; font-size: clamp(9px, 1.45vw, 11px); border-radius: 8px; background: rgba(10,16,25,.80); }
+body.mobile-ui .t-btn.pressed { background: rgba(186,125,14,.75); border-color: var(--amber); color: #fff; }
+body.mobile-ui .t-btn.is-on { background: rgba(13,55,34,.92); border-color: #4ade80; }
+body.mobile-ui .t-btn.is-warning { background: rgba(80,45,10,.92); border-color: #fbbf24; }
+body.mobile-ui .touch-pedals .t-btn { width: 100%; min-height: 0; height: auto; }
+body.mobile-ui #joy-base { width: var(--joy-size); height: var(--joy-size); background: rgba(10,16,25,.78); }
+body.mobile-ui #joy-knob { width: 41%; height: 41%; box-shadow: none; }
+body.mobile-ui #machinery-hud {
+  left: var(--safe-left); right: var(--safe-right); bottom: var(--safe-bottom); transform: none; width: auto;
+  padding: 4px; gap: 4px; border-radius: 9px; background: rgba(7,12,19,.80); backdrop-filter: none;
+  grid-template-columns: repeat(3,minmax(0,1fr)); pointer-events: none;
+}
+body.mobile-ui.touch-on #machinery-hud {
+  left: calc(var(--safe-left) + var(--left-w) + 8px); right: calc(var(--safe-right) + var(--right-w) + 8px);
+}
+body.mobile-ui #machinery-hud .hud-cell { display: none; min-width: 0; border: 0; background: transparent; padding: 3px; }
+body.mobile-ui #machinery-hud :is(.hud-speed,.hud-engine,.hud-bucket) { display: block; }
+body.mobile-ui #machinery-hud .hud-lbl { font-size: 8px; line-height: 1.05; letter-spacing: 0; }
+body.mobile-ui #machinery-hud .hud-val { font-size: clamp(10px, 1.46vw, 13px); line-height: 1.2; margin-top: 3px; }
+body.mobile-ui #machinery-hud .hud-engine .hud-val #h-rpm,
+body.mobile-ui #machinery-hud .hud-engine .hud-val .rpm-sep,
+body.mobile-ui #machinery-hud .hud-bucket .hud-val .cu-extra,
+body.mobile-ui #machinery-hud .hud-bucket .hud-lbl .lith-extra,
+body.mobile-ui #machinery-hud .hud-bucket .fill-bar-wrap { display: none; }
+body.mobile-ui #machinery-hud .hud-engine .hud-val { white-space: nowrap; }
+body.mobile-ui #context-banner { display: none; }
+body.mobile-ui.context-notice #context-banner { display: block; top: calc(var(--safe-top) + var(--bar-h) + 4px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(84vw,480px); text-align: center; font-size: 10px; padding: 5px 8px; background: rgba(8,14,22,.92); pointer-events: none; z-index: 54; }
+body.mobile-ui #context-banner b { display: none; }
+body.mobile-ui #glb-warning-banner { top: calc(var(--safe-top) + var(--bar-h) + 4px); font-size: 10px; z-index: 57; width: max-content; }
+body.mobile-ui #diag-panel { top: calc(var(--safe-top) + var(--bar-h) + 5px); right: var(--safe-right); z-index: 67; width: min(310px,calc(100vw - 14px)); max-height: calc(100dvh - var(--bar-h) - var(--safe-top) - var(--safe-bottom) - 10px); overflow-y: auto; touch-action: pan-y; }
+body.mobile-ui.hud-expanded #machinery-hud {
+  display: grid; z-index: 68; top: calc(var(--safe-top) + var(--bar-h) + 5px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+  width: min(620px,calc(100vw - var(--safe-left) - var(--safe-right))); max-height: calc(100dvh - var(--bar-h) - var(--safe-top) - var(--safe-bottom) - 10px);
+  overflow-y: auto; touch-action: pan-y; pointer-events: auto; padding: 10px; gap: 6px; grid-template-columns: repeat(3,minmax(0,1fr)); background: #111a26; border: 1px solid #526072;
+}
+body.mobile-ui.hud-expanded #machinery-hud .hud-cell { display: block; background: #172231; border: 1px solid #2f4054; padding: 6px; }
+body.mobile-ui.hud-expanded #machinery-hud .hud-lbl { font-size: 9px; }
+body.mobile-ui.hud-expanded #machinery-hud .hud-val { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+body.mobile-ui.hud-expanded #machinery-hud :is(#h-rpm,.rpm-sep,.cu-extra,.lith-extra) { display: inline; }
+body.mobile-ui.hud-expanded #machinery-hud .fill-bar-wrap { display: block; }
+body.mobile-ui.hud-expanded #hud-close { display: block; grid-column: 1/-1; justify-self: end; }
+body.mobile-ui.hud-expanded #machinery-hud .hud-coordinates { grid-column: 1/-1 !important; }
+body.mobile-ui.hud-expanded #machinery-hud .hud-actions { display: none; }
+body.mobile-ui.menu-open #touch-layer, body.mobile-ui.hud-expanded #touch-layer,
+body.mobile-ui.panel-open #touch-layer { visibility: hidden; }
+body.mobile-ui .modal-backdrop { padding: 7px; }
+body.mobile-ui .modal-card { padding: 10px; max-height: calc(100dvh - 14px); }
+body.mobile-ui .modal-head { gap: 8px; position: sticky; top: 0; background: #0f172a; z-index: 2; padding-top: 4px; }
+body.mobile-ui .modal-head h3 { font-size: 13px; }
+body.mobile-ui .data-tbl { display: block; overflow-x: auto; touch-action: pan-x pan-y; }
+body.mobile-ui .kpi-grid { grid-template-columns: repeat(auto-fit,minmax(105px,1fr)); gap: 5px; }
+body.mobile-ui .kpi-box { padding: 6px; }
+body.mobile-ui .kpi-box .v { font-size: 14px; }
+@media (orientation: portrait) {
+  body.mobile-ui {
+    --control-w: min(clamp(42px, calc(14vw * var(--touch-scale)), 57px),calc((100vw - var(--safe-left) - var(--safe-right) - 28px) / 5));
+    --control-h: clamp(40px, calc(6.3dvh * var(--touch-scale)), 52px);
+    --joy-size: min(clamp(80px, calc(25vw * var(--touch-scale)), 110px), calc(2 * var(--control-w) + var(--space)));
+  }
+  body.mobile-ui #machinery-hud, body.mobile-ui.touch-on #machinery-hud { left: var(--safe-left); right: var(--safe-right); top: calc(var(--safe-top) + var(--bar-h) + 5px); bottom: auto; }
+  body.mobile-ui #machinery-hud .hud-val { font-size: 12px; }
+  body.mobile-ui #machinery-hud .hud-lbl { font-size: 8px; }
+  body.mobile-ui .t-btn { font-size: clamp(9px, 2.55vw, 11px); }
+  body.mobile-ui.context-notice #context-banner { top: calc(var(--safe-top) + var(--bar-h) + 52px); }
+  body.mobile-ui.hud-expanded #machinery-hud { top: calc(var(--safe-top) + var(--bar-h) + 5px); left: 50%; right: auto; }
+}
+@media (max-width: 400px) {
+  #mobile-brand { gap: 3px; padding: 4px 5px; flex-direction: column; justify-content: center; align-items: flex-start; }
+  #mobile-brand strong { font-size: 10px; }
+  #mobile-brand small { font-size: 8px; line-height: 1; }
+  #mobile-status { gap: 2px; }
+  #mobile-status span { font-size: 9px; padding: 4px; }
+  #mobile-bar .btn { padding: 0 5px; font-size: 10px; min-width: 32px; }
+}
+@media (orientation: landscape) and (max-height: 260px) {
+  body.mobile-ui { --bar-h: 33px; --control-h: clamp(31px, calc(13dvh * var(--touch-scale)), 40px); --joy-size: clamp(58px, calc(27dvh * var(--touch-scale)), 85px); }
+  body.mobile-ui #machinery-hud .hud-lbl { font-size: 7.5px; }
+}
+body.ui-preview #ui-preview-label { display: block; position: fixed; z-index: 40; top: 48%; left: 50%; transform: translate(-50%,-50%); color: #94a3b8; font-size: 12px; text-align: center; pointer-events: none; }

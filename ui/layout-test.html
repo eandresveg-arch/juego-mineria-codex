@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba diagnóstica de interfaz Cerro Gris</title>
+<style>
+body{background:#0a101a;color:#dce5ed;font:14px system-ui;margin:16px}h1{font-size:19px;color:#f5b942}p{color:#9aa9bc}section{margin:14px 0;padding:12px;background:#141e2c;border-radius:8px;overflow:auto}h2{font-size:14px;margin:0 0 6px}iframe{display:block;border:1px solid #61708a;background:#090d14}output{display:block;margin:7px 0;font-weight:650}.pass{color:#6ee7a0}.fail{color:#fb7185}
+</style></head><body>
+<h1>Diagnóstico de interfaz móvil · v4.1.3</h1>
+<p>Las vistas ejecutan el mismo HTML, CSS y controles de menú que el simulador, sin renderizar WebGL. Prueba de límites, solapamiento y navegación.</p>
+<div id="results"></div>
+<script>
+const cases = [[720,280],[360,640],[915,412],[640,240],[320,568]];
+const root = document.querySelector('#results');
+const overlap = (a,b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+for (const [width,height] of cases) {
+ const section=document.createElement('section'); section.innerHTML='<h2>'+width+' × '+height+' CSS px</h2><output>Pendiente</output>';
+ const out=section.querySelector('output');
+ const frame=document.createElement('iframe');
+ frame.width=width;frame.height=height;frame.title='Vista '+width+' × '+height;
+ frame.addEventListener('load',async ()=>{
+  const d=frame.contentDocument; const w=frame.contentWindow;
+  const $=id=>d.getElementById(id); const rect=id=>$(id).getBoundingClientRect();
+  const fail=[];
+  if (!d.body.classList.contains('ui-preview')) fail.push('vista no cargada');
+  const ids=['mobile-bar','machinery-hud','touch-left','touch-right'];
+  for (const id of ids){
+   const r=rect(id);if (r.width<1||r.height<1||r.left<-.5||r.top<-.5||r.right>width+.5||r.bottom>height+.5) fail.push(id+' fuera de pantalla');
+  }
+  for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)if(overlap(rect(ids[i]),rect(ids[j])))fail.push(ids[i]+' solapa '+ids[j]);
+  for(const btn of d.querySelectorAll('#touch-layer button')){const r=btn.getBoundingClientRect();if(r.width<39||r.height<30)fail.push('control demasiado pequeño: '+btn.textContent);}
+  $('btn-mobile-menu').click();
+  if(!d.body.classList.contains('menu-open') || w.getComputedStyle($('top-bar')).display==='none')fail.push('menú no abre');
+  const drawer=rect('top-bar');
+  if(drawer.right>width+.5||drawer.bottom>height+.5||drawer.top<0||drawer.left<0)fail.push('menú fuera de pantalla');
+  $('btn-hud-toggle').click();
+  if(!d.body.classList.contains('hud-expanded')||d.body.classList.contains('menu-open'))fail.push('instrumentos no abren');
+  $('hud-close').click();
+  if(d.body.classList.contains('hud-expanded'))fail.push('instrumentos no cierran');
+  $('btn-mobile-menu').click();$('btn-touch-toggle').click();
+  if(d.body.classList.contains('touch-on') || d.body.classList.contains('menu-open'))fail.push('ocultar mandos falla');
+  $('btn-mobile-menu').click();$('btn-touch-toggle').click();
+  if(!d.body.classList.contains('touch-on'))fail.push('reactivar mandos falla');
+  out.className=fail.length?'fail':'pass';
+  out.textContent=fail.length?'FAIL · '+fail.join(' | '):'PASS · sin solapamientos, controles dentro de pantalla, menú e instrumentos operativos';
+ });
+ frame.src='../index.html?uiPreview=1';section.append(frame);root.append(section);
+}
+</script></body></html>

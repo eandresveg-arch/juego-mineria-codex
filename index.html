@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v4.1.2 (Offline + Estabilizado)</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v4.1.3 (Offline + Estabilizado)</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -20,9 +20,9 @@
       --muted: #94a3b8;
       --touch-scale: 1;
       --touch-opacity: 0.85;
-      --touch-offset-y: 12px;
+      --touch-offset-y: 0px;
     }
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
     #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
 
@@ -165,6 +165,7 @@
       .hud-val { font-size: 11.5px; }
     }
   </style>
+  <link rel="stylesheet" href="./ui/mobile.css" />
   <!-- 100% Dependencias Locales (Zero CDN externos) -->
   <script type="importmap">
     {
@@ -181,7 +182,7 @@
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1.2</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1.3</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -193,15 +194,27 @@
     </div>
   </div>
 
-  <!-- Barra Superior -->
+  <!-- Responsive toolbar and drawer (same functional desktop commands). -->
+  <header id="mobile-bar" aria-label="Controles principales">
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v4.1.3</small></div>
+    <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
+    <div class="mobile-spacer"></div>
+    <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
+    <button class="btn" id="btn-fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+    <button class="btn" id="btn-mobile-menu" aria-controls="top-bar" aria-expanded="false">☰ Menú</button>
+  </header>
+  <div id="menu-scrim" aria-hidden="true"></div>
+  <div id="ui-preview-label">Vista de interfaz · Sin simulación WebGL</div>
   <div id="top-bar">
+    <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1.2</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1.3</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
       <button class="btn" id="btn-surface-tp">Rajo / Sup.</button>
       <button class="btn" id="btn-cam">Cám: exterior</button>
       <button class="btn" id="btn-diag">Gálibo / GPU</button>
+      <button class="btn" id="btn-hud-toggle">Instrumentos</button>
     </div>
     <div class="bar-group">
       <button class="btn" id="btn-excavate">Excavar Frente (X)</button>
@@ -227,6 +240,7 @@
 
   <!-- Panel Diagnóstico Gálibo + Compatibilidad Gráfica -->
   <div id="diag-panel">
+    <button class="btn" id="diag-close" aria-label="Cerrar diagnóstico">×</button>
     <h4>Diagnóstico Gálibo 1:1 y Compatibilidad WebGL</h4>
     <div class="diag-row"><span>API / GPU</span><strong id="d-gpu">--</strong></div>
     <div class="diag-row"><span>Distancia caja mín.</span><strong id="d-wall">--</strong></div>
@@ -241,48 +255,45 @@
 
   <!-- HUD Industrial -->
   <div id="machinery-hud">
-    <div class="hud-cell"><div class="hud-lbl">Velocidad / Marcha</div><div class="hud-val amber"><span id="h-spd">0.0</span> km/h · <span id="h-gear">N</span></div></div>
-    <div class="hud-cell"><div class="hud-lbl">Motor / RPM / Freno</div><div class="hud-val"><span id="h-eng">OFF</span> · <span id="h-rpm">0</span> · <span id="h-brk">PARK</span></div></div>
+    <button class="btn" id="hud-close">Cerrar instrumentos</button>
+    <div class="hud-cell hud-speed"><div class="hud-lbl">Velocidad / Marcha</div><div class="hud-val amber"><span id="h-spd">0.0</span> km/h · <span id="h-gear">N</span></div></div>
+    <div class="hud-cell hud-engine"><div class="hud-lbl">Motor / Freno</div><div class="hud-val"><span id="h-eng">OFF</span><span class="rpm-sep"> · </span><span id="h-rpm">0</span> · <span id="h-brk">PARK</span></div></div>
     <div class="hud-cell"><div class="hud-lbl">Hidráulica (Simulada)</div><div class="hud-val cyan"><span id="h-press">0</span> bar · <span id="h-flow">0</span> L/m</div></div>
     <div class="hud-cell"><div class="hud-lbl">Artic. / Brazo / Balde</div><div class="hud-val"><span id="h-steer">0</span>° / <span id="h-boom">0</span>° / <span id="h-bkt">0</span>°</div></div>
-    <div class="hud-cell">
-      <div class="hud-lbl">Balde (<span id="h-fill">0</span>%) · <span id="h-lith">Vacío</span></div>
-      <div class="hud-val green"><span id="h-load">0.0</span> t · Cu <span id="h-cu">0.00</span>%</div>
+    <div class="hud-cell hud-bucket">
+      <div class="hud-lbl">Balde (<span id="h-fill">0</span>%)<span class="lith-extra"> · <span id="h-lith">Vacío</span></span></div>
+      <div class="hud-val green"><span id="h-load">0.0</span> t<span class="cu-extra"> · Cu <span id="h-cu">0.00</span>%</span></div>
       <div class="fill-bar-wrap"><div class="fill-bar" id="h-fill-bar"></div></div>
     </div>
     <div class="hud-cell"><div class="hud-lbl">Horóm. / Comb. / Aceite</div><div class="hud-val"><span id="h-hrs">0.00</span>h · <span id="h-fuel">420</span>L · <span id="h-temp">32</span>°C</div></div>
-    <div class="hud-cell" style="grid-column: span 3;"><div class="hud-lbl">Nivel / Labor / Coordenadas (1:1)</div><div class="hud-val" id="h-pos">N-50 · X:1090 Y:-50 Z:-1020</div></div>
+    <div class="hud-cell hud-coordinates" style="grid-column: span 3;"><div class="hud-lbl">Nivel / Labor / Coordenadas (1:1)</div><div class="hud-val" id="h-pos">N-50 · X:1090 Y:-50 Z:-1020</div></div>
     <div class="hud-cell" style="grid-column: span 2;"><div class="hud-lbl">Luces / Baliza / Ciclo Activo</div><div class="hud-val"><span id="h-lights">LUCES ON</span> · Ciclo: <span id="h-cycle">0.0</span> s</div></div>
-    <div class="hud-cell"><div class="hud-lbl">Acciones Rápidas</div><div class="hud-val" style="font-size:10.5px;color:var(--amber)">I:Motor P:Park E:Cargar F:Desc.</div></div>
+    <div class="hud-cell hud-actions"><div class="hud-lbl">Acciones Rápidas</div><div class="hud-val" style="font-size:10.5px;color:var(--amber)">I:Motor P:Park E:Cargar F:Desc.</div></div>
   </div>
 
-  <!-- Controles Táctiles Multitouch -->
+  <!-- Multitouch: left thumb steers; right thumb operates pedals and hydraulics. -->
   <div id="touch-layer">
     <div class="touch-cluster" id="touch-left">
-      <div style="display:flex;gap:6px;">
-        <button class="t-btn" data-act="ignition">MOTOR</button>
-        <button class="t-btn" data-act="park">PARK</button>
-        <button class="t-btn" data-act="gear">F/N/R</button>
-        <button class="t-btn" data-act="lights">LUZ</button>
+      <div class="touch-quick">
+        <button class="t-btn" data-act="ignition" aria-label="Encender o apagar motor">MOTOR</button>
+        <button class="t-btn is-warning" data-act="park" aria-label="Freno de estacionamiento">PARK</button>
+        <button class="t-btn" data-act="gear" aria-label="Cambiar marcha">N · MARCHA</button>
+        <button class="t-btn is-on" data-act="lights" aria-label="Luces">LUZ</button>
       </div>
-      <div id="joy-base"><div id="joy-knob"></div></div>
+      <div id="joy-base" aria-label="Joystick de dirección"><div id="joy-knob"></div></div>
     </div>
     <div class="touch-cluster" id="touch-right">
-      <div class="t-col">
-        <button class="t-btn cyan" data-hold="boomUp">BRAZO ▲</button>
-        <button class="t-btn cyan" data-hold="boomDn">BRAZO ▼</button>
-        <button class="t-btn cyan" data-hold="bktCurl">BALDE ▲</button>
-        <button class="t-btn cyan" data-hold="bktDump">BALDE ▼</button>
-      </div>
-      <div class="t-col">
+      <div class="touch-actuators">
+        <button class="t-btn cyan" data-hold="boomUp" aria-label="Subir brazo">BRAZO<span class="arrow">↑</span></button>
+        <button class="t-btn cyan" data-hold="bktCurl" aria-label="Cerrar balde">BALDE<span class="arrow">↑</span></button>
+        <button class="t-btn cyan" data-hold="boomDn" aria-label="Bajar brazo">BRAZO<span class="arrow">↓</span></button>
+        <button class="t-btn cyan" data-hold="bktDump" aria-label="Voltear balde">BALDE<span class="arrow">↓</span></button>
         <button class="t-btn green" data-hold="load">CARGAR</button>
-        <button class="t-btn green" data-hold="dump">DESCARG</button>
-        <button class="t-btn" data-act="cam">CÁM</button>
-        <button class="t-btn" data-act="exit">SALIR</button>
+        <button class="t-btn green" data-hold="dump">VACIAR</button>
       </div>
-      <div class="t-col">
-        <button class="t-btn green" style="height:78px;" data-hold="gas">ACEL</button>
-        <button class="t-btn red" style="height:64px;" data-hold="brake">FRENO</button>
+      <div class="touch-pedals">
+        <button class="t-btn green" data-hold="gas" aria-label="Acelerar">ACEL.</button>
+        <button class="t-btn red" data-hold="brake" aria-label="Freno de servicio">FRENO</button>
       </div>
     </div>
   </div>
@@ -316,13 +327,14 @@
       <div style="display:flex;flex-direction:column;gap:12px;font-size:12.5px;">
         <label>Sensibilidad dirección: <strong id="lbl-sens">1.0</strong><br><input id="rng-sens" type="range" min="0.5" max="2.0" step="0.05" value="1.0" style="width:100%"></label>
         <label>Tamaño controles: <strong id="lbl-scale">1.0</strong><br><input id="rng-scale" type="range" min="0.7" max="1.35" step="0.05" value="1.0" style="width:100%"></label>
-        <label>Posición vertical (px): <strong id="lbl-offy">12</strong><br><input id="rng-offy" type="range" min="0" max="90" step="2" value="12" style="width:100%"></label>
+        <label>Posición vertical (px): <strong id="lbl-offy">0</strong><br><input id="rng-offy" type="range" min="0" max="90" step="2" value="0" style="width:100%"></label>
         <label>Opacidad: <strong id="lbl-opac">0.85</strong><br><input id="rng-opac" type="range" min="0.35" max="1.0" step="0.05" value="0.85" style="width:100%"></label>
       </div>
     </div>
   </div>
 
   <script type="module">
+    import { initMobileUI } from "./ui/mobile.js";
     import * as THREE from "three";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
     import { WORLD_CONFIG } from "./config/worldConfig.js";
@@ -343,6 +355,17 @@
     import { LoadingAndDumpingSystem } from "./production/LoadingAndDumpingSystem.js";
     import { MassBalanceAndProduction } from "./production/MassBalanceAndProduction.js";
 
+    const mobileUI = initMobileUI();
+    // A developer-only layout preview for browsers without WebGL, never a simulated game.
+    if (new URLSearchParams(location.search).get("uiPreview") === "1") {
+      document.body.classList.add("ui-preview");
+      document.getElementById("loading-screen").classList.add("hidden");
+      mobileUI.setTouch(true);
+      mobileUI.onNotice = message => {
+        document.getElementById("ctx-msg").textContent = message;
+        document.body.classList.add("context-notice");
+      };
+    } else {
     const loadBar = document.getElementById("load-bar");
     const loadPct = document.getElementById("load-pct");
     const loadStage = document.getElementById("load-stage");
@@ -374,7 +397,7 @@
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v4.1.2 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v4.1.3 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -761,9 +784,18 @@
     // 9. Controles Teclado + Multitouch Android
     const keys = new Set();
     const holdState = { gas: false, brake: false, boomUp: false, boomDn: false, bktCurl: false, bktDump: false, load: false, dump: false };
-    const touchCfg = { sensitivity: 1.0, scale: 1.0, offsetY: 12, opacity: 0.85 };
+    const touchCfg = { sensitivity: 1.0, scale: 1.0, offsetY: 0, opacity: 0.90 };
     let joyPointerId = null;
     let joySteer = 0;
+    const pointerSets = [];
+    let noticeTimer = null;
+    function showNotice(message) {
+      document.getElementById("ctx-msg").textContent = message;
+      document.body.classList.add("context-notice");
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => document.body.classList.remove("context-notice"), 3200);
+    }
+    mobileUI.onNotice = showNotice;
 
     function applyTouchConfig() {
       document.documentElement.style.setProperty("--touch-scale", touchCfg.scale);
@@ -773,37 +805,64 @@
       document.getElementById("lbl-scale").textContent = touchCfg.scale.toFixed(2);
       document.getElementById("lbl-offy").textContent = String(touchCfg.offsetY);
       document.getElementById("lbl-opac").textContent = touchCfg.opacity.toFixed(2);
+      document.getElementById("rng-sens").value = touchCfg.sensitivity;
+      document.getElementById("rng-scale").value = touchCfg.scale;
+      document.getElementById("rng-offy").value = touchCfg.offsetY;
+      document.getElementById("rng-opac").value = touchCfg.opacity;
     }
     applyTouchConfig();
 
-    if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
-      document.getElementById("touch-layer").classList.add("visible");
-    }
-
     const joyBase = document.getElementById("joy-base");
     const joyKnob = document.getElementById("joy-knob");
-    joyBase.addEventListener("pointerdown", (e) => { joyPointerId = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e); });
+    joyBase.addEventListener("pointerdown", (e) => { if (joyPointerId !== null) return; joyPointerId = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e); });
     joyBase.addEventListener("pointermove", (e) => { if (e.pointerId === joyPointerId) updateJoy(e); });
     const endJoy = (e) => { if (e.pointerId !== joyPointerId) return; joyPointerId = null; joySteer = 0; joyKnob.style.transform = "translate(-50%, -50%)"; };
     joyBase.addEventListener("pointerup", endJoy);
     joyBase.addEventListener("pointercancel", endJoy);
+    joyBase.addEventListener("lostpointercapture", endJoy);
     function updateJoy(e) {
       const r = joyBase.getBoundingClientRect();
-      const dx = Math.max(-42, Math.min(42, e.clientX - (r.left + r.width / 2)));
-      const dy = Math.max(-42, Math.min(42, e.clientY - (r.top + r.height / 2)));
-      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      joySteer = Math.max(-1, Math.min(1, (-dx / 42) * touchCfg.sensitivity));
+      const travel = Math.max(1, (r.width - joyKnob.getBoundingClientRect().width) / 2 - 4);
+      const dx = Math.max(-travel, Math.min(travel, e.clientX - (r.left + r.width / 2)));
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), -50%)`;
+      joySteer = Math.max(-1, Math.min(1, (-dx / travel) * touchCfg.sensitivity));
     }
 
     document.querySelectorAll("[data-hold]").forEach((btn) => {
       const k = btn.dataset.hold;
       const activeIds = new Set();
+      pointerSets.push(activeIds);
       btn.addEventListener("pointerdown", (e) => { btn.setPointerCapture(e.pointerId); activeIds.add(e.pointerId); holdState[k] = true; btn.classList.add("pressed"); });
       const release = (e) => { activeIds.delete(e.pointerId); if (activeIds.size === 0) { holdState[k] = false; btn.classList.remove("pressed"); } };
       btn.addEventListener("pointerup", release);
       btn.addEventListener("pointercancel", release);
+      btn.addEventListener("lostpointercapture", release);
     });
-    document.querySelectorAll("[data-act]").forEach((btn) => btn.addEventListener("pointerdown", () => handleQuickAction(btn.dataset.act)));
+    document.querySelectorAll("[data-act]").forEach((btn) => btn.addEventListener("click", () => handleQuickAction(btn.dataset.act)));
+    function resetInput() {
+      keys.clear();
+      joyPointerId = null;
+      joySteer = 0;
+      joyKnob.style.transform = "translate(-50%, -50%)";
+      for (const ids of pointerSets) ids.clear();
+      for (const k of Object.keys(holdState)) holdState[k] = false;
+      document.querySelectorAll("[data-hold].pressed").forEach(el => el.classList.remove("pressed"));
+    }
+    mobileUI.onInputReset = resetInput;
+    window.addEventListener("blur", resetInput);
+    window.addEventListener("orientationchange", resetInput);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) resetInput(); });
+    const quickButtons = Object.fromEntries([...document.querySelectorAll("[data-act]")].map(el => [el.dataset.act,el]));
+    function syncQuickButtons(s) {
+      quickButtons.ignition.classList.toggle("is-on", s.engineOn);
+      quickButtons.park.classList.toggle("is-warning", s.parkingBrake);
+      quickButtons.lights.classList.toggle("is-on", s.headlights);
+      const gearText = {F:"F · AVANCE",N:"N · NEUTRO",R:"R · REV."}[s.gear] || s.gear;
+      if (quickButtons.gear.textContent !== gearText) quickButtons.gear.textContent = gearText;
+      for (const [button, value] of [[quickButtons.ignition,s.engineOn],[quickButtons.park,s.parkingBrake],[quickButtons.lights,s.headlights]]) {
+        if (button.getAttribute("aria-pressed") !== String(value)) button.setAttribute("aria-pressed",String(value));
+      }
+    }
 
     function handleQuickAction(act) {
       const u = equipMgr.getActiveUnit();
@@ -811,7 +870,7 @@
       if (act === "ignition") u.physics.toggleIgnition();
       else if (act === "park") u.physics.toggleParkingBrake();
       else if (act === "gear") {
-        const order = ["F", "N", "R"];
+        const order = ["N", "F", "R"];
         u.physics.setGear(order[(order.indexOf(u.physics.state.gear) + 1) % 3]);
       } else if (act === "lights") {
         u.physics.state.headlights = !u.physics.state.headlights;
@@ -819,12 +878,16 @@
       } else if (act === "cam") {
         const mode = equipMgr.cycleCameraMode();
         document.getElementById("btn-cam").textContent = `Cám: ${mode}`;
+        mobileUI.setCamera(mode);
       }
     }
 
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
+      if (e.target?.matches?.("input,select,textarea") || document.body.matches(".menu-open,.hud-expanded,.mobile-ui.panel-open") || document.querySelector(".modal-backdrop.open")) return;
+      if ([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) e.preventDefault();
       keys.add(k);
+      if (e.repeat) return;
       if (k === "i") handleQuickAction("ignition");
       if (k === "p") handleQuickAction("park");
       if (k === "l") handleQuickAction("lights");
@@ -835,9 +898,9 @@
 
     function triggerExcavation() {
       const cav = equipMgr.excavateWithActiveEquipment();
-      document.getElementById("ctx-msg").textContent = cav
+      showNotice(cav
         ? `Excavado ${cav.id}: ${cav.tonnage} t (${cav.lithology}, Cu ${cav.cuPct}%) disponible como material fragmentado.`
-        : "Bloque ya extraído (prevención de doble contabilización).";
+        : "Bloque ya extraído (prevención de doble contabilización).");
     }
 
     let cameraOverride = null;
@@ -862,21 +925,23 @@
       diagGroup.visible = vis;
       document.getElementById("diag-panel").style.display = vis ? "block" : "none";
       e.target.classList.toggle("active", vis);
+      mobileUI.setPanelOpen(vis);
     };
-    document.getElementById("btn-touch-toggle").onclick = (e) => {
-      const tl = document.getElementById("touch-layer");
-      tl.classList.toggle("visible");
-      e.target.classList.toggle("active", tl.classList.contains("visible"));
+    document.getElementById("diag-close").onclick = () => {
+      diagGroup.visible = false;
+      document.getElementById("diag-panel").style.display = "none";
+      document.getElementById("btn-diag").classList.remove("active");
+      mobileUI.setPanelOpen(false);
     };
     document.getElementById("sel-quality").onchange = (e) => applyQuality(e.target.value);
 
     const modalProd = document.getElementById("modal-prod");
-    document.getElementById("btn-prod").onclick = () => { renderProductionPanel(); modalProd.classList.add("open"); };
-    document.getElementById("btn-close-prod").onclick = () => modalProd.classList.remove("open");
+    document.getElementById("btn-prod").onclick = () => { renderProductionPanel(); mobileUI.setPanelOpen(true); modalProd.classList.add("open"); };
+    document.getElementById("btn-close-prod").onclick = () => { modalProd.classList.remove("open"); mobileUI.setPanelOpen(false); };
 
     const modalTouch = document.getElementById("modal-touch-cfg");
-    document.getElementById("btn-touch-cfg").onclick = () => modalTouch.classList.add("open");
-    document.getElementById("btn-close-touch-cfg").onclick = () => modalTouch.classList.remove("open");
+    document.getElementById("btn-touch-cfg").onclick = () => { mobileUI.setPanelOpen(true); modalTouch.classList.add("open"); };
+    document.getElementById("btn-close-touch-cfg").onclick = () => { modalTouch.classList.remove("open"); mobileUI.setPanelOpen(false); };
     document.getElementById("rng-sens").oninput = (e) => { touchCfg.sensitivity = Number(e.target.value); applyTouchConfig(); };
     document.getElementById("rng-scale").oninput = (e) => { touchCfg.scale = Number(e.target.value); applyTouchConfig(); };
     document.getElementById("rng-offy").oninput = (e) => { touchCfg.offsetY = Number(e.target.value); applyTouchConfig(); };
@@ -888,16 +953,17 @@
         production, controlsConfig: touchCfg, graphicsQuality: currentQuality
       });
       await saveSystem.save("autosave", snap);
-      document.getElementById("ctx-msg").textContent = `Partida guardada — Balance Δ=${production.getMassBalance().massErrorTonnes} t.`;
+      showNotice(`Partida guardada — Balance Δ=${production.getMassBalance().massErrorTonnes} t.`);
     };
     document.getElementById("btn-load").onclick = async () => {
       const snap = await saveSystem.load("autosave");
-      if (!snap) { document.getElementById("ctx-msg").textContent = "No hay partida guardada todavía."; return; }
+      if (!snap) { showNotice("No hay partida guardada todavía."); return; }
       saveSystem.restoreSnapshot(snap, { machinery: equipMgr, excavation, material: materialSystem, loading: loadingSystem, production });
       if (snap.controlsConfig) { Object.assign(touchCfg, snap.controlsConfig); applyTouchConfig(); }
       if (snap.graphicsQuality) applyQuality(snap.graphicsQuality);
       for (const p of materialSystem.piles.values()) syncPileMesh(p);
-      document.getElementById("ctx-msg").textContent = `Partida restaurada sin duplicar masa.`;
+      mobileUI.setCamera(equipMgr.activeCameraMode);
+      showNotice("Partida restaurada sin duplicar masa.");
     };
 
     function renderProductionPanel() {
@@ -948,6 +1014,7 @@
     // 10. Bucle Principal y Handle de Verificación en Navegador
     let lastTime = performance.now();
     let fpsFrames = 0, fpsLast = performance.now();
+    let lastOperationStatus = "";
 
     // Constrain chase/orbit cameras to the actual rock shell, not only the car.
     const cameraRay = new THREE.Raycaster();
@@ -1093,7 +1160,13 @@
       document.getElementById("h-pos").textContent = `${s.levelId} · ${s.laborId} · X:${Math.round(s.x)} Y:${Math.round(s.y)} Z:${Math.round(s.z)}`;
       document.getElementById("h-lights").textContent = `${s.headlights ? "LUCES ON" : "LUCES OFF"}${s.reverseAlarmActive ? " · 🔊REV" : ""}`;
       document.getElementById("h-cycle").textContent = production.currentCycleTimeS.toFixed(1);
-      document.getElementById("ctx-msg").textContent = bkt.statusMessage;
+      if (!document.body.classList.contains("context-notice")) {
+        document.getElementById("ctx-msg").textContent = bkt.statusMessage;
+        if ((keys.has("e") || keys.has("f") || holdState.load || holdState.dump) && bkt.statusMessage !== lastOperationStatus) showNotice(bkt.statusMessage);
+      }
+      lastOperationStatus = bkt.statusMessage;
+      document.getElementById("m-level").textContent = s.levelId === "Superficie" ? "SUP." : s.levelId;
+      syncQuickButtons(s);
 
       updateCamera(lhdUnit);
       renderer.render(scene, camera);
@@ -1107,7 +1180,9 @@
 
       fpsFrames++;
       if (now - fpsLast >= 600) {
-        document.getElementById("fps-badge").textContent = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS`;
+        const fpsLabel = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS`;
+        document.getElementById("fps-badge").textContent = fpsLabel;
+        document.getElementById("m-fps").textContent = fpsLabel;
         document.getElementById("dc-badge").textContent = `${renderer.info.render.calls} DC`;
         fpsFrames = 0;
         fpsLast = now;
@@ -1197,6 +1272,7 @@
     });
 
     requestAnimationFrame(animate);
+    } // end actual game (not layout preview)
   </script>
 </body>
 </html>

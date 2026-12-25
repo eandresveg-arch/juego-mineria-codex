@@ -1,4 +1,4 @@
-const APP_VERSION = "4.1.2";
+const APP_VERSION = "4.1.3";
 const CACHE_NAME = `minera-cerro-gris-v${APP_VERSION}`;
 const CACHE_PREFIX = "minera-cerro-gris-";
 
@@ -6,6 +6,8 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./ui/mobile.css",
+  "./ui/mobile.js",
   "./vendor/three/build/three.module.min.js",
   "./vendor/three/build/three.core.min.js",
   "./vendor/three/addons/loaders/GLTFLoader.js",

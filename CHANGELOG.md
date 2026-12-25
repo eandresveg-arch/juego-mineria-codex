@@ -1,5 +1,11 @@
 # Registro de Cambios (CHANGELOG) — Minera Cerro Gris 3D
 
+## [4.1.3] — Interfaz móvil adaptativa
+- Barra compacta, menú plegable, pantalla completa, instrumentos ampliables y mandos reubicados por orientación.
+- Dirección táctil proporcional al tamaño real, botones de estado y liberación segura de entradas al perder foco.
+- La simulación 3D, el mapa, los cuatro GLB y la física se mantienen sin modificación.
+- Vista de comprobación de interfaz independiente de WebGL (`?uiPreview=1`).
+
 ## [4.1.2] — 2026-12-24 (Corrección de galerías invertidas)
 - Corregida la base vertical de la malla: piso a su cota nominal, corona por encima y normales interiores.
 - Cámara exterior/de inspección restringida por raycast contra roca y gálibo de navegación, sin mover físicamente el LHD.

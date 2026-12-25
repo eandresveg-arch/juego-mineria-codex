@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v10.0.0</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v10.1.0</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -166,7 +166,13 @@
     }
     body.walking #machinery-hud,body.walking .touch-actuators,body.walking [data-act="park"],body.walking [data-act="gear"]{display:none!important}
     body.walking #walk-position{display:block!important}body.walking #touch-right{justify-content:flex-end}
-  </style>
+  #ranges{position:fixed;display:flex;pointer-events:auto;gap:4px;left:170px;bottom:145px}
+    #ranges[hidden],body.walking #ranges{display:none}
+    #ranges button{border-radius:9px;border:1px solid #b68d47;background:#101925ed;color:#ffcc71;font:700 18px system-ui;width:42px;height:40px;padding:0}
+    #ranges #range-mode{font-size:11px;width:60px}
+    body.mobile-ui #ranges{left:calc(var(--safe-left) + var(--left-w) + 9px);bottom:calc(var(--safe-bottom) + 49px);max-width:calc(100vw - var(--safe-left) - var(--safe-right) - var(--left-w) - var(--right-w) - 18px)}
+    @media(orientation:portrait){body.mobile-ui #ranges{left:var(--safe-left);bottom:calc(var(--safe-bottom) + var(--touch-lift) + var(--joy-size) + 2 * var(--control-h) + 17px);max-width:none}}
+    </style>
   <link rel="stylesheet" href="./ui/mobile.css" />
   <!-- 100% Dependencias Locales (Zero CDN externos) -->
   <script type="importmap">
@@ -206,7 +212,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v10.0.0</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v10.1.0</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -221,7 +227,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v10.0.0</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v10.1.0</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -233,7 +239,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v10.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v10.1.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-world">Operaciones y mapa</button>
       <button class="btn" id="mini-toggle">Minimapa</button>
       <button class="btn" id="btn-training-tp">Sector N-50</button>
@@ -306,6 +312,11 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
   <div id="walk-position" style="display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#10191eeb;color:#f3e7d0;border:1px solid #6b685c;border-radius:8px;padding:8px 12px;z-index:32;font-size:13px"></div>
   <!-- Multitouch: left thumb steers; right thumb operates pedals and hydraulics. -->
   <div id="touch-layer">
+    <div id="ranges" hidden>
+      <button data-act="rangeDown" aria-label="Bajar marcha">−</button>
+      <button data-act="rangeAuto" id="range-mode" aria-label="Cambiar automático o manual">AUTO 1</button>
+      <button data-act="rangeUp" aria-label="Subir marcha">+</button>
+    </div>
     <div class="touch-cluster" id="touch-left">
       <div class="touch-quick">
         <button class="t-btn" data-act="ignition" aria-label="Encender o apagar motor">MOTOR</button>
@@ -373,6 +384,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
         <div>✕ Arrancar y avanzar · ○ PARK · □ F/R/N · △ Cámara · R2 Acelerar · L2 Frenar</div>
         <div>Stick izquierdo Dirección / caminar · Derecho Brazo y balde · L1 Cargar · R1 Vaciar</div>
         <div>↑ Motor · ↓ Luces · ← Excavar · → Equipo · L3 A pie · R3 Banco hidráulico · Crear Producción · Options Mapa</div>
+        <div>Scoop · Mantén R3 y pulsa ← / → para bajar o subir marcha, ↑ para alternar AUTO/MAN. Teclado 1–4 y 0 para automático.</div>
         <div>Menús · cruceta para seleccionar, ✕ aceptar, ○ cerrar</div>
       </div>
       <div id="production-goals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin:10px 0"></div>
@@ -499,7 +511,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v10.0.0 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v10.1.0 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -937,6 +949,9 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       quickButtons.ignition.classList.toggle("is-on", s.engineOn);
       quickButtons.park.classList.toggle("is-warning", s.parkingBrake);
       quickButtons.lights.classList.toggle("is-on", s.headlights);
+      document.getElementById("ranges").hidden=!lhdUnit.physics.powershift;
+      const label=document.getElementById("range-mode"),range=(s.autoShift?"AUTO ":"MAN ")+s.range;
+      if(label.textContent!==range)label.textContent=range;
       const gearText = {F:"F · AVANCE",N:"N · NEUTRO",R:"R · REV."}[s.gear] || s.gear;
       if (quickButtons.gear.textContent !== gearText) quickButtons.gear.textContent = gearText;
       for (const [button, value] of [[quickButtons.ignition,s.engineOn],[quickButtons.park,s.parkingBrake],[quickButtons.lights,s.headlights]]) {
@@ -948,6 +963,11 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       if(walking){if(act==="ignition")toggleWalk();else if(act==="lights")walking.headlights=!walking.headlights;return;}
       const u = equipMgr.getActiveUnit();
       if (!u) return;
+      if(act.startsWith("range")&&u.physics.powershift){
+        const n=u.physics.state.range;
+        u.physics.selectRange(act==="rangeAuto"?(u.physics.state.autoShift?n:0):Math.max(1,n+(act==="rangeUp"?1:-1)));
+        return;
+      }
       if (act === "ignition") u.physics.toggleIgnition();
       else if (act === "park") u.physics.toggleParkingBrake();
       else if (act === "gear") {
@@ -969,6 +989,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       if ([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) e.preventDefault();
       keys.add(k);
       if (e.repeat) return;
+      if(!walking&&/^[0-4]$/.test(k))lhdUnit.physics.selectRange(Number(k));
       if (k === "i") handleQuickAction("ignition");
       if (k === "p") handleQuickAction("park");
       if (k === "l") handleQuickAction("lights");
@@ -1333,7 +1354,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
     function readController(){
       let pads=[];
       try{pads=navigator.getGamepads?.()||[]}catch{}
-      const input=controller.read(pads,!document.hidden&&document.hasFocus());
+      const input=controller.read(pads,!document.hidden&&document.hasFocus(),lhdUnit.physics.powershift&&!walking&&!document.querySelector(".modal-backdrop.open"));
       pad={};
       for(const action of input.events){
         if(action==="disconnect"){
@@ -1588,7 +1609,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       const h = lhdUnit.hydraulics.hydraulics;
       audio.update(s, h, lhdUnit.hydraulics.actuators, bkt, equipMgr.activeCameraMode);
       document.getElementById("h-spd").textContent = (Math.abs(s.speedMs) * 3.6).toFixed(1);
-      document.getElementById("h-gear").textContent = s.gear;
+      document.getElementById("h-gear").textContent = s.gear+(lhdUnit.physics.powershift?" "+(s.autoShift?"A":"M")+s.range:"");
       document.getElementById("h-eng").textContent = s.engineOn ? "ON" : "OFF";
       document.getElementById("h-rpm").textContent = Math.round(s.rpm);
       document.getElementById("h-brk").textContent = s.parkingBrake ? "PARK" : s.serviceBrake ? "FRENO" : "LIBRE";

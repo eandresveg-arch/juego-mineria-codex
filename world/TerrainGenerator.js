@@ -69,13 +69,13 @@ export class TerrainGenerator {
       h = h*(1-feather)+pitY*feather;
     }
 
-    // Trinchera del portal: mantener el acceso libre de terreno superficial.
-    const portal = WORLD_CONFIG.underground.portal;
-    const px=x-portal.x, pz=z-portal.z;
-    const along=(px*0.70-pz*0.71), lateral=Math.abs(px*0.71+pz*0.70);
-    if(along>-23 && along<16 && lateral<9){
-      const blend=Math.min(1,(9-lateral)/3);
-      h=h*(1-blend)+(-Math.max(0,along)*.045)*blend;
+    // Rock cover above the access ramp, separate from its driving floor.
+    const portal=WORLD_CONFIG.underground.portal;
+    const px=x-portal.x,pz=z-portal.z,along=(px-pz)*Math.SQRT1_2;
+    if(along>.04&&along<210){
+      const lateral=Math.abs(px+pz)*Math.SQRT1_2;
+      const fade=Math.min(1,Math.max(0,(30-lateral)/20));
+      h=Math.max(h,(7.5-.04*along)*fade);
     }
 
     // Calzada de acarreo entre la explanada del taller y la descarga oeste.

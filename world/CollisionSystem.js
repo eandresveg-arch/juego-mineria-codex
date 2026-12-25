@@ -19,7 +19,7 @@ export class CollisionSystem {
       const closed=seg.pts.length>2&&Math.hypot(seg.pts[0].x-seg.pts.at(-1).x,seg.pts[0].z-seg.pts.at(-1).z)<.02;
       const r=(seg.width||5)*.5+8;
       for(let i=1;i<seg.pts.length;i++){
-        const a=seg.pts[i-1],b=seg.pts[i],edge={seg,a,b,first:i===1&&!closed&&seg.id!=="rampa_acceso",last:i===seg.pts.length-1&&!closed};
+        const a=seg.pts[i-1],b=seg.pts[i],edge={seg,a,b,first:i===1&&!closed&&seg.type!=="ramp"&&!seg.id.startsWith("gal_ppal_"),last:i===seg.pts.length-1&&!closed&&seg.type!=="ramp"};
         this._edges.push(edge);
         for(let gx=Math.floor((Math.min(a.x,b.x)-r)/this._cell);gx<=Math.floor((Math.max(a.x,b.x)+r)/this._cell);gx++)for(let gz=Math.floor((Math.min(a.z,b.z)-r)/this._cell);gz<=Math.floor((Math.max(a.z,b.z)+r)/this._cell);gz++){
           const key=gx+","+gz;if(!this._edgeGrid.has(key))this._edgeGrid.set(key,[]);this._edgeGrid.get(key).push(edge);
@@ -45,6 +45,8 @@ export class CollisionSystem {
       const dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,len2=dx*dx+dz*dz;
       if(len2<.0001)continue;
       const len=Math.sqrt(len2),u=((x-a.x)*dx+(z-a.z)*dz)/len2,t=Math.max(0,Math.min(1,u));
+      // The access ramp is straight. Only the span under the vehicle sets its floor.
+      if(seg.id==="rampa_acceso"&&((u<0&&a!==seg.pts[0])||(u>1&&b!==seg.pts.at(-1))))continue;
       const px=a.x+dx*t,py=a.y+dy*t,pz=a.z+dz*t;
       const horizDist=Math.hypot(x-px,z-pz),vert=Math.abs(y-(py+this.playerEyeHeight));
       const hw=(seg.width||5)*.5,h=seg.height||5;

@@ -33,7 +33,7 @@ export function indexMine(ug,geo,cavities){
       if(!len)continue;
       const r=s.width/2+.13,h=s.height+.07,parts=Math.ceil(len/15);
       const e={a,dx:dx/len,dz:dz/len,len,slope:(b.y-a.y)/len,r,h,
-        first:i===1&&!closed,last:i===pts.length-1&&!closed,portal:s.id==="rampa_acceso"&&i===1};
+        first:i===1&&!closed&&(s.type!=="ramp"||s.id==="rampa_acceso")&&!s.id.startsWith("gal_ppal_"),last:i===pts.length-1&&!closed&&s.type!=="ramp",portal:s.id==="rampa_acceso"&&i===1};
       for(let k=0;k<parts;k++){
         const u=k/parts,v=(k+1)/parts;
         const x=a.x+dx*u,z=a.z+dz*u,y=a.y+(b.y-a.y)*u,X=a.x+dx*v,W=a.z+dz*v,B=a.y+(b.y-a.y)*v;

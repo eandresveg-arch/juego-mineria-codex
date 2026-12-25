@@ -44,7 +44,23 @@ export function terrainPatch(terrain,x0,z0,size,n){
     const x=x0+i*size/n,z=z0+j*size/n,y=terrain.sampleHeight(x,z),col=terrain.sampleSlopeAndColor(x,z,y,5);
     p.push(x,y,z);c.push(...col);uv.push(x/14,z/14);
   }
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ix.push(a,b,a+1,a+1,b,b+1);}
+  // The grid diagonal at x-z=1040 is the vertical brow of the portal.
+  // Duplicate its upper edge so no ground triangle cuts through the opening.
+  const lip=new Map();
+  function upper(k){
+    if(lip.has(k))return lip.get(k);
+    const x=p[k*3],z=p[k*3+2],id=p.length/3;
+    p.push(x,terrain.sampleHeight(x+.06,z),z);uv.push(x/14,z/14);
+    c.push(...c.slice(k*3,k*3+3));lip.set(k,id);return id;
+  }
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const a=j*(n+1)+i,b=a+n+1,x=p[a*3],z=p[a*3+2];
+    if(Math.abs(x-480)<=30&&Math.abs(z+560)<=30&&x-z===1040){
+      ix.push(a,b,b+1,upper(a),upper(b+1),a+1);
+    }else if(Math.abs(x-480)<=30&&Math.abs(z+560)<=30&&x-z===1040+size/n){
+      ix.push(a,upper(b),a+1,a+1,upper(b),b+1);
+    }else ix.push(a,b,a+1,a+1,b,b+1);
+  }
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("color",new THREE.Float32BufferAttribute(c,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;
 }
 function pathStrip(parent,points,width,m,terrain){
@@ -119,8 +135,12 @@ function surfaceScene(terrain,cfg,texture){
       if(i){const q=pts[i-1],len=Math.hypot(p.x-q.x,p.z-q.z),yaw=Math.atan2(p.x-q.x,p.z-q.z);box(root,5,2,len,(p.x+q.x)/2,(y+terrain.sampleHeight(q.x,q.z))/2+12,(p.z+q.z)/2,dark,yaw);}
     }
   }
-  const portal=cfg.underground.portal,p=new THREE.Group();p.position.set(portal.x,portal.y,portal.z);p.rotation.y=-.77;
-  box(p,1.2,7,4,-4.65,3.5,0,concrete);box(p,1.2,7,4,4.65,3.5,0,concrete);box(p,10.5,1.1,4,0,6.95,0,concrete);sign(p,"CERRO GRIS · PORTAL N0",0,6.95,2.06,0,8);root.add(p);
+  const portal=cfg.underground.portal,p=new THREE.Group();p.position.set(portal.x,portal.y,portal.z);p.rotation.y=-Math.PI/4;
+  // Wing walls, lintel and a sloped apron bridging the surface-net edge.
+  for(const side of [-1,1])box(p,25,7.5,.5,side*17.65,3.72,0,concrete);
+  const apron=box(p,8.15,.16,3,0,-.127,-1.2,concrete);
+  apron.rotation.x=-Math.atan(30/Math.hypot(495,500));
+  box(p,1.2,7,4,-4.65,3.5,0,concrete);box(p,1.2,7,4,4.65,3.5,0,concrete);box(p,10.5,1.25,4,0,6.95,0,concrete);sign(p,"CERRO GRIS · PORTAL N0",0,6.95,2.06,0,8);root.add(p);
   return root;
 }
 // Spatial index for junction opening. Triangles wholly inside another nominal void are culled.

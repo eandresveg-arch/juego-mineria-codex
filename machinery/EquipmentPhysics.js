@@ -28,6 +28,7 @@ export class EquipmentPhysics {
       engineOn: false,
       parkingBrake: true,
       serviceBrake: false,
+      range:1, autoShift:true,
       gear: "N", // "F" | "N" | "R"
       headlights: true,
       workLights: true,
@@ -93,6 +94,13 @@ export class EquipmentPhysics {
   toggleParkingBrake() {
     this.state.parkingBrake = !this.state.parkingBrake;
     return this.state.parkingBrake;
+  }
+
+  get powershift(){return this.spec.id==="scooptram_lhd"}
+  selectRange(n){
+    if(!this.powershift)return;
+    this.state.autoShift=n===0;
+    if(n)this.state.range=Math.min(4,Math.max(1,Math.round(n)));
   }
 
   setGear(gear) {
@@ -165,14 +173,18 @@ export class EquipmentPhysics {
     const segHeight = envCenter.rawHeight || 4.85;
     let rearHit = false;
     let frontHit = false;
-    let minWallDist = Infinity;
+    let minWallDist = Infinity,normal=null;
 
     const checkCorner = (pt, isFront) => {
       const cEnv = this.collision.findNearestUndergroundEnvelope(pt.x, ny + 1.4, pt.z);
       if (!cEnv) return;
       const hw = cEnv.rawHalfWidth || (cEnv.halfWidth + 0.65);
       const margin = cEnv.wallMarginM ?? (hw - cEnv.horizDist);
-      if (margin < minWallDist) minWallDist = margin;
+      if(margin<minWallDist){
+        minWallDist=margin;
+        const dx=cEnv.centerX-pt.x,dz=cEnv.centerZ-pt.z,len=Math.hypot(dx,dz);
+        normal=len>.0001?{x:dx/len,z:dz/len}:null;
+      }
       if (margin < 0.02) {
         if (isFront) frontHit = true;
         else rearHit = true;
@@ -192,6 +204,7 @@ export class EquipmentPhysics {
       geom,
       rearHit,
       frontHit,
+      normal,margin:minWallDist,
       minWallDist: Number((isFinite(minWallDist) ? minWallDist : segHalfW).toFixed(2)),
       crownClear,
       ventClear,
@@ -218,7 +231,18 @@ export class EquipmentPhysics {
     // 2. Relación de masa real (vacío vs cargado)
     const massRatio = this.getTotalMassKg() / (p.massKg || 42000);
     const grip = s.wetRoad && !s.inUnderground ? .77 : 1;
-    const accelEff = p.accelMs2 * grip * (1-.004*(s.damagePct||0)) / massRatio;
+    // Simulated powershift. The direction lever is independent of the ratio.
+    const ratios=[.25,.46,.71,1];
+    const speed=Math.abs(s.speedMs);
+    const reverse=input.useGearSelector?s.gear==="R":throttleIn<0||(!throttleIn&&s.gear==="R");
+    const top=(reverse?p.maxSpeedRevKmh:p.maxSpeedFwdKmh)/3.6*(1-this.getPayloadRatio()*(reverse?.12:.14));
+    if(this.powershift&&s.autoShift){
+      if(s.range<4&&speed>top*ratios[s.range-1]*.93)s.range++;
+      else if(s.range>1&&speed<top*ratios[s.range-2]*.73)s.range--;
+    }
+    const ratio=this.powershift?ratios[s.range-1]:1;
+    const torque=this.powershift?[1,.91,.8,.7][s.range-1]:1;
+    const accelEff = torque * p.accelMs2 * grip * (1-.004*(s.damagePct||0)) / massRatio;
     const brakeEff = grip * p.brakeDecelMs2 / (0.65 + 0.35 * massRatio);
     const maxFwd = (p.maxSpeedFwdKmh / 3.6) * (1 - this.getPayloadRatio() * 0.14);
     const maxRev = (p.maxSpeedRevKmh / 3.6) * (1 - this.getPayloadRatio() * 0.12);
@@ -246,7 +270,9 @@ export class EquipmentPhysics {
 
       const gradeAccel = -Math.sin(s.pitch) * 9.81 * 0.42 * massRatio;
       s.speedMs += (signedThrottle * accelEff + gradeAccel) * dt;
-      s.speedMs = Math.max(-maxRev, Math.min(maxFwd, s.speedMs));
+      // A downshift retards progressively, never clamps road speed in one frame.
+      const limit=(s.speedMs<0?maxRev:maxFwd)*ratio;
+      if(Math.abs(s.speedMs)>limit)s.speedMs=Math.sign(s.speedMs)*Math.max(limit,speed-brakeEff*.42*dt);
     } else {
       // Arrastre natural + efecto gravedad en pendiente sin freno
       const gradeAccel = -Math.sin(s.pitch) * 9.81 * 0.25;
@@ -266,7 +292,7 @@ export class EquipmentPhysics {
       else s.idleTimeS += dt;
 
       const loadFrac = Math.min(1, Math.abs(throttleIn) * 0.65 + this.getPayloadRatio() * 0.25 + Math.abs(Math.sin(s.pitch)) * 0.5);
-      const targetRpm = 720 + loadFrac * 1380;
+      const targetRpm = 720 + 1380 * (this.powershift&&s.gear!=="N"?.42*loadFrac+.58*Math.min(1,Math.abs(s.speedMs)/(ratio*top)):loadFrac);
       s.rpm += (targetRpm - s.rpm) * Math.min(1, dt * 5);
 
       const burnLph = (p.idleFuelLph || 6.5) + loadFrac * ((p.fullLoadFuelLph || 48) - (p.idleFuelLph || 6.5));
@@ -310,8 +336,8 @@ export class EquipmentPhysics {
         :s.inUnderground||(envProbe&&s.y<surfY-2.5&&envProbe.horizDist<9&&this.spec.audited.undergroundCompatible);
 
       if (inUG && envProbe && envProbe.horizDist <= Math.max(9,envProbe.rawHalfWidth+1.0)) {
-        const evalRes = this._evaluateUndergroundClearance(nx, s.y, nz, s.yaw, s.steerAngleRad);
-        const env = evalRes.envCenter;
+        let evalRes = this._evaluateUndergroundClearance(nx, s.y, nz, s.yaw, s.steerAngleRad);
+        let env = evalRes.envCenter;
 
         if (!this.spec.audited.undergroundCompatible && env.kind === "tunnel" && env.id !== "rampa_acceso") {
           s.speedMs = 0;
@@ -336,32 +362,50 @@ export class EquipmentPhysics {
           rearHit = evalRes.rearHit;
           frontHit = evalRes.frontHit;
 
-          const maxCenterOffset = Math.max(0.25, (env.rawHalfWidth || 2.5) - this.spec.audited.widthM * 0.5);
-          // At wide bays and intersections, test the union against the full
-          // articulated chassis. Reject a pose that worsens penetration; a
-          // damaged/old pose may still reverse itself out of a wall.
-          if(rearHit||frontHit){
+          if(evalRes.margin<.035){
             const old=this._evaluateUndergroundClearance(s.x,s.y,s.z,prevYaw,prevSteer);
-            if(evalRes.minWallDist<-.025&&evalRes.minWallDist<old.minWallDist-.005){
-              rx=s.x;rz=s.z;s.yaw=prevYaw;s.steerAngleRad=prevSteer;s.speedMs=0;collided=true;
+            const distance=Math.hypot(dxStep,dzStep);
+            // Keep the tangential displacement. Limit articulation before
+            // sacrificing travel, and permit recovery from old embedded poses.
+            const goal=old.margin<0?old.margin:Math.min(.04,old.margin+dt*.42);
+            const propose=(yaw,steer)=>{
+              let x=nx,z=nz;
+              for(let k=0;k<4;k++){
+                const test=this._evaluateUndergroundClearance(x,s.y,z,yaw,steer);
+                if(test.margin>=goal-.0001)return {x,z,yaw,steer,test};
+                if(!test.normal)break;
+                const delta=goal-test.margin;
+                x+=test.normal.x*delta;z+=test.normal.z*delta;
+                if(Math.hypot(x-nx,z-nz)>distance+dt*.55)break;
+              }
+            };
+            const turn=s.steerAngleRad-prevSteer,dyaw=s.yaw-prevYaw;
+            const pick=propose(s.yaw,s.steerAngleRad)||propose(prevYaw+dyaw*.3,prevSteer+turn*.3)
+              ||propose(prevYaw,prevSteer);
+            if(pick){
+              rx=pick.x;rz=pick.z;s.yaw=pick.yaw;s.steerAngleRad=pick.steer;
+              evalRes=pick.test;env=evalRes.envCenter;
+              const progress=(rx-s.x)*dxStep+(rz-s.z)*dzStep;
+              if(distance>.00001&&progress<.03*distance*distance)s.speedMs=0;
+            }else{
+              rx=s.x;rz=s.z;s.yaw=prevYaw;s.steerAngleRad=prevSteer;s.speedMs=0;
+              evalRes=old;env=old.envCenter;
             }
+            s.steerRateRadS=dt?(s.steerAngleRad-prevSteer)/dt:0;
+            collided=rearHit||frontHit;
           }
-          if (!collided && (rearHit || frontHit) && env.horizDist > 0.001) {
-            // Corrección suave hacia el eje de la galería sin atravesar cajas de roca
-            const clampDist = Math.min(env.horizDist, maxCenterOffset);
-            const sc = clampDist / env.horizDist;
-            rx = env.centerX + (nx - env.centerX) * sc;
-            rz = env.centerZ + (nz - env.centerZ) * sc;
-            s.speedMs *= 0.45;
-            collided = true;
+          // At a junction two floor projections can alternate. Blend small
+          // differences over wheel travel instead of snapping the entire chassis.
+          const distMove=Math.hypot(rx-s.x,rz-s.z),rise=env.floorY-s.y;
+          const joint=env.id==="rampa_acceso"||env.id==="rampa_helicoidal"||s.laborId==="rampa_helicoidal"||env.id?.startsWith("enlace_");
+          const dy=joint&&Math.abs(rise)<.45?Math.sign(rise)*Math.min(Math.abs(rise),.18*distMove):rise;
+          if(distMove>.00001){
+            const grade=Math.atan2(dy*Math.sign(s.speedMs),distMove);
+            s.pitch+=(Math.max(-.26,Math.min(.26,grade))-s.pitch)*Math.min(1,distMove/1.6);
           }
-
-          const dy = env.floorY - s.y;
-          const distMove = Math.max(0.6, Math.hypot(rx - s.x, rz - s.z));
-          s.pitch = Math.max(-0.26, Math.min(0.26, Math.atan2(dy, distMove)));
-          s.distanceTraveledM += Math.hypot(rx - s.x, rz - s.z);
+          s.distanceTraveledM += distMove;
           s.x = rx;
-          s.y = env.floorY;
+          s.y += dy;
           s.z = rz;
           s.inUnderground = env.id==="rampa_acceso" || env.floorY < surfY - 1.5;
           s.laborId = env.id;
@@ -400,12 +444,16 @@ export class EquipmentPhysics {
         };
         const hit=(portal&&portal.along>=0&&portal.side<4.1&&!this.spec.audited.undergroundCompatible)||this.collision.infra?.some(b=>b.w&&b.d&&b.type!=="dump"&&overlap(sx,sz,s.yaw,b)>Math.max(0,overlap(s.x,s.z,prevYaw,b)));
         const travel=Math.hypot(sx-s.x,sz-s.z);
-        const steep=travel>.00001&&Math.abs(gy-this.collision.terrain.sampleHeight(s.x,s.z))>travel*.49;
+        const exiting=s.inUnderground&&portal&&portal.along<0;
+        const steep=travel>.00001&&Math.abs(gy-(exiting?s.y:this.collision.terrain.sampleHeight(s.x,s.z)))>travel*.49;
         if(hit||steep){
           s.yaw=prevYaw;s.steerAngleRad=prevSteer;s.speedMs=0;s.collided=true;s.frontFrameCollided=true;
           Object.assign(this.clearance,{passable:false,interference:true,interferenceDetail:hit?"Edificio":"Pendiente excesiva"});return s;
         }
-        const gyAhead = this.collision.terrain.sampleHeight(sx + fwdX * 2.5, sz + fwdZ * 2.5);
+        const ax=sx+fwdX*2.5,az=sz+fwdZ*2.5;
+        const mouth=portal&&this.collision.portalPosition(ax,az);
+        const gyAhead=mouth&&mouth.along>=0&&mouth.side<4&&portal.along<0
+          ?this.collision.findNearestUndergroundEnvelope(ax,gy+1.4,az).floorY:this.collision.terrain.sampleHeight(ax,az);
         s.pitch = Math.atan2(gyAhead - gy, 2.5);
         s.distanceTraveledM += Math.hypot(sx - s.x, sz - s.z);
         s.x = sx;

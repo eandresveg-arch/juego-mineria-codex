@@ -33,8 +33,8 @@ export function installMiniMap({mine,road,routes,materials,sites,player,target=(
       const r=rect(id);
       if(r.height&&r.left<left+160&&r.top<top+70&&r.bottom>top)top=r.bottom+5;
     }
-    const joy=rect("touch-left");
-    const limit=joy.height&&$("touch-layer").classList.contains("visible")?joy.top-6:window.innerHeight-70;
+    const joy=rect("touch-left"),ranges=rect("ranges");
+    const limit=joy.height&&$("touch-layer").classList.contains("visible")?Math.min(joy.top,ranges.height&&ranges.left<joy.right?ranges.top:joy.top)-6:window.innerHeight-70;
     const room=limit-top;
     // En horizontal corto se aprovecha el espacio junto al joystick.
     const compact=room<82&&window.innerWidth>540;

@@ -1,3 +1,11 @@
+# v5.0.1 — Materiales subterráneos y detalle de galerías
+
+- Seis materiales PBR procedurales locales de 512 × 512: roca tronada, mineralizada, shotcrete, malla electrosoldada, piso minero y manga textil. Color, normal y mapa empaquetado AO/rugosidad/metalness; variaciones litológicas y humedad.
+- Piso separado con huellas de ruedas, barro, escurrimientos y grava. Más detalle geométrico (32 vértices por anillo, muestreo longitudinal a 1,5 m), sección abovedada continua, UV en metros y caras de frente con UV planar.
+- 207 bloques de malla para culling por distancia; servicios a resolución independiente, escombros y charcos instanciados, bandas de manga e iluminación subterranea reajustada.
+- Se conservan las coordenadas, niveles, accesos, colisiones simplificadas, maquinaria, producción y compatibilidad de guardado v5.0.0.
+- Validación CPU: `node verify_tunnel_textures.mjs` más regresiones previas. No constituye una prueba de rendimiento ni de acabado visual WebGL en teléfono.
+
 # v5.0.0 — Operación integrada
 
 - Rajo con bancos de 15 m, rampa continua de 28 m y fondo de producción. Malla adaptativa de 5 m en el rajo y caminos sobre el terreno.

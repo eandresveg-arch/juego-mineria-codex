@@ -1,6 +1,7 @@
 import * as THREE from "../vendor/three/build/three.module.min.js";
 import { TunnelMeshGenerator } from "./TunnelMeshGenerator.js";
 import { FortificationAndServices } from "./FortificationAndServices.js";
+import { createTunnelMaterials } from "./TunnelSurfaceMaterials.js";
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=(x,y)=>{let n=Math.imul(x+137,374761393)+Math.imul(y+119,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
@@ -125,39 +126,99 @@ function voidIndex(segments){
     }return false;
   };
 }
-function tunnelGeometry(data,s,inside,stopes){
-  const p=Array.from(data.positions),c=Array.from(data.colors),uv=Array.from(data.uvs),ix=[],src=data.indices;
+// Separate the roadbed and walls into independently textured material groups;
+// render chunks of approximately 70 m for culling and local camera collision.
+function tunnelGeometries(data,s,inside,stopes){
+  const stride=data.radialSegs+1,src=data.indices,geometries=[];
   const inStope=(x,y,z)=>stopes.some(st=>Math.abs(x-st.x)<st.w*.43&&Math.abs(z-st.z)<st.l*.43&&y>st.y-st.h*.5+.12&&y<st.y+st.h*.47);
-  for(let i=0;i<src.length;i+=3){
-    const a=src[i]*3,b=src[i+1]*3,d=src[i+2]*3,x=(p[a]+p[b]+p[d])/3,y=(p[a+1]+p[b+1]+p[d+1])/3,z=(p[a+2]+p[b+2]+p[d+2])/3;
-    if(!inside(x,y,z,s.id)&&!inStope(x,y,z))ix.push(src[i],src[i+1],src[i+2]);
+  const wallType=s.fortType==="shotcrete"?"shotcrete":s.fortType==="pernos_malla"?"mesh":"rock";
+  const ringsPerChunk=46;
+  for(let start=0;start<data.samples.length-1;start+=ringsPerChunk){
+    const end=Math.min(data.samples.length-1,start+ringsPerChunk),offset=start*stride;
+    const p=Array.from(data.positions.subarray(offset*3,(end+1)*stride*3)),
+      c=Array.from(data.colors.subarray(offset*3,(end+1)*stride*3)),
+      uv=Array.from(data.uvs.subarray(offset*2,(end+1)*stride*2));
+    const byMaterial=[[],[],[],[]]; // wall, floor, unlined heading, mineralised rock
+    for(let ring=start;ring<end;ring++)for(let j=0;j<data.radialSegs;j++){
+      const floor=j>=data.radialSegs*.75;
+      const material=floor?1:wallType==="rock"&&data.oreRings[ring]&&data.oreRings[ring+1]?3:0;
+      const i=(ring*data.radialSegs+j)*6;
+      for(let k=i;k<i+6;k+=3){
+        const aa=src[k]-offset,bb=src[k+1]-offset,dd=src[k+2]-offset;
+        const a=aa*3,b=bb*3,d=dd*3,x=(p[a]+p[b]+p[d])/3,y=(p[a+1]+p[b+1]+p[d+1])/3,z=(p[a+2]+p[b+2]+p[d+2])/3;
+        if(!inside(x,y,z,s.id)&&!inStope(x,y,z))byMaterial[material].push(aa,bb,dd);
+      }
+    }
+    // Heading faces have their own planar UVs; no stretched tunnel-wall mapping.
+    for(const e of [0,data.samples.length-1]){
+      if(e<start||e>end||(e===0&&start!==0)||(e!==0&&end!==data.samples.length-1))continue;
+      const t=data.samples[e];if((s.id==="rampa_acceso"&&e===0)||inside(t.x,t.y+2.2,t.z,s.id,true)||inStope(t.x,t.y+2.2,t.z))continue;
+      const q=data.samples[e===0?1:e-1],dx=q.x-t.x,dz=q.z-t.z,d=Math.hypot(dx,dz)||1,rx=dz/d,rz=-dx/d;
+      const center=p.length/3;p.push(t.x,t.y+s.height*.48,t.z);c.push(.85,.83,.8);uv.push(0,s.height*.48/2.8);
+      const first=p.length/3,k=(e-start)*stride;
+      for(let j=0;j<stride;j++){
+        const x=p[(k+j)*3],y=p[(k+j)*3+1],z=p[(k+j)*3+2];
+        p.push(x,y,z);c.push(.85,.83,.8);uv.push(((x-t.x)*rx+(z-t.z)*rz)/2.8,(y-t.y)/2.8);
+      }
+      const target=byMaterial[data.oreRings[e]?3:2];
+      // Orient caps inward at either end (double sided material also handles reverse).
+      for(let j=0;j<stride-1;j++)target.push(center,first+j,first+j+1);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("color",new THREE.Float32BufferAttribute(c,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+    let cursor=0;for(let j=0;j<byMaterial.length;j++){const n=byMaterial[j].length;if(n){g.addGroup(cursor,n,j);cursor+=n;}}
+    g.setIndex(byMaterial.flat());g.computeVertexNormals();g.computeBoundingSphere();
+    if(cursor)geometries.push(g);else g.dispose();
   }
-  // Rock faces close finite headings; connected intersections and portal remain open.
-  const stride=p.length/3/data.samples.length;
-  for(const end of [0,data.samples.length-1]){
-    const t=data.samples[end];if((s.id==="rampa_acceso"&&end===0)||inside(t.x,t.y+2.2,t.z,s.id,true)||inStope(t.x,t.y+2.2,t.z))continue;
-    const center=p.length/3;p.push(t.x,t.y+s.height*.48,t.z);c.push(.34,.32,.29);uv.push(.5,.5);
-    const k=end*stride;
-    for(let j=0;j<stride-1;j++)ix.push(center,k+j,k+j+1);
-  }
-  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("color",new THREE.Float32BufferAttribute(c,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();return g;
+  return geometries;
 }
-function undergroundScene(ug,geo,texture){
+function undergroundScene(ug,geo,surfaces){
   const root=new THREE.Group(),groups=new Map(),lights=[],tunnelMeshes=[];
   const groupFor=(x,y,z)=>{const k=[Math.floor(x/250),Math.round(y/50),Math.floor(z/250)].join(",");if(!groups.has(k)){const g=new THREE.Group();g.userData.center=new THREE.Vector3((Math.floor(x/250)+.5)*250,Math.round(y/50)*50,(Math.floor(z/250)+.5)*250);groups.set(k,g);root.add(g);}return groups.get(k);};
-  const gen=new TunnelMeshGenerator(geo),inside=voidIndex(ug.segments),rock=mat(0xffffff,{vertexColors:true,...texture,normalScale:new THREE.Vector2(1.15,1.15),side:THREE.DoubleSide});
-  const duct=mat(0xa69538,{roughness:.7}),steel=mat(0x5e6667,{metalness:.55}),blue=mat(0x275b78),red=mat(0x924335),glow=mat(0xeee4ca,{emissive:0xcfc4a3,emissiveIntensity:1.4}),yellow=mat(0xc3a02e),panel=mat(0x353c3b);
+  const gen=new TunnelMeshGenerator(geo),inside=voidIndex(ug.segments);
+  const duct=surfaces.duct,steel=mat(0x5e6667,{metalness:.55}),blue=mat(0x275b78),red=mat(0x924335),glow=mat(0xeee4ca,{emissive:0xcfc4a3,emissiveIntensity:1.4}),yellow=mat(0xc3a02e),panel=mat(0x353c3b);
   const pipeGeo=new THREE.CylinderGeometry(1,1,1,10);pipeGeo.rotateX(Math.PI/2);
   const arc=new THREE.TorusGeometry(2.28,.075,5,20,Math.PI);arc.rotateZ(0);arc.translate(0,2.58,0);
+  const ductBandGeo=new THREE.TorusGeometry(.342,.019,4,12),bandMat=mat(0x776d41,{metalness:.36});
+  const gravelGeo=new THREE.DodecahedronGeometry(1,0);
+  const gravelMat=surfaces.rock.clone();gravelMat.vertexColors=false;gravelMat.color.setHex(0x99958a);
+  const puddleGeo=new THREE.CircleGeometry(1,15);const pp=puddleGeo.attributes.position;
+  for(let i=1;i<pp.count;i++){const f=.75+.25*hash(i%15,3);pp.setXYZ(i,pp.getX(i)*f,pp.getY(i)*f,0);}puddleGeo.rotateX(-Math.PI/2);
+  const puddleMat=mat(0x393a35,{roughness:.23,metalness:.13,transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide});
+  const details=[];
   // Each gallery uses detailed vertex displacement; service instances are grouped by gallery.
   for(const s of ug.segments){
     if(s.type==="raise")continue;
-    const data=gen.buildSegmentData(s,{radialSegs:24,stepLen:2});
-    const mesh=new THREE.Mesh(tunnelGeometry(data,s,inside,ug.stopes),rock);root.add(mesh);tunnelMeshes.push(mesh);
-    const sv=new FortificationAndServices({lightSpacingM:16,archSpacingM:12,boltSpacingM:4}).buildForSegments([data]);
+    const data=gen.buildSegmentData(s,{radialSegs:32,stepLen:1.5,detailedProfile:true});
+    const wall=s.fortType==="shotcrete"?surfaces.shotcrete:s.fortType==="pernos_malla"?surfaces.mesh:surfaces.rock;
+    const materials=[wall,surfaces.floor,surfaces.rock,surfaces.ore];
+    for(const g of tunnelGeometries(data,s,inside,ug.stopes)){const mesh=new THREE.Mesh(g,materials);mesh.name=s.id;root.add(mesh);tunnelMeshes.push(mesh);}
+    // Use the coarser services sampling independent of the finer tunnel wall mesh.
+    const servicesData={...data,samples:gen._resamplePolyline(s.pts,3)};
+    const sv=new FortificationAndServices({lightSpacingM:16,archSpacingM:12,boltSpacingM:4}).buildForSegments([servicesData]);
     const valid=a=>a.filter(p=>!inside(p.x,p.y,p.z,s.id));
     const pipe=(arr,r,m,yOffset=0)=>batch(root,pipeGeo,m,valid(arr),(d,p)=>{d.position.set(p.x,p.y+yOffset,p.z);d.rotation.order="YXZ";d.rotation.set(-(p.pitch||0),p.yaw,0);d.scale.set(r,r,p.len+.04);});
     pipe(sv.ventDucts,.33,duct,-.47);pipe(sv.waterPipes,.062,blue);pipe(sv.airPipes,.052,red);pipe(sv.powerTrays,.054,steel);
+    const bands=valid(sv.ventDucts).filter((_,i)=>i%2===0);
+    batch(root,ductBandGeo,bandMat,bands,(d,p)=>{d.position.set(p.x,p.y-.47,p.z);d.rotation.order="YXZ";d.rotation.set(-(p.pitch||0),p.yaw,0);});
+    // Fine rubble stays within the last 30 cm of the road edge; no obstacle
+    // is added to the vehicle collision envelope.
+    const stones=[],puddles=[];
+    for(let i=2;i<data.samples.length-1;i+=4){
+      const p=data.samples[i],a=data.samples[i-1],b=data.samples[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
+      const rx=dz/len,rz=-dx/len,yaw=Math.atan2(dx,dz),pitch=Math.atan2(b.y-a.y,len);
+      for(const side of [-1,1]){
+        const off=side*(s.width*.5-.22-hash(i,side+7)*.19),x=p.x+rx*off,z=p.z+rz*off;
+        if(!inside(x,p.y+.1,z,s.id)&&hash(i,side+Math.round(p.x))>.25)stones.push({x,y:p.y,z,yaw,scale:.056+.14*hash(i,side+8),r:hash(i,side+2)});
+      }
+      const wet=geo.sample(p.x,p.y,p.z).moisture;
+      if(hash(i,Math.round(p.z))>.88-Math.min(.14,wet*.30)){
+        const side=hash(i,19)>.5?1:-1,off=side*(s.width*.5-.59),x=p.x+rx*off,z=p.z+rz*off;
+        if(!inside(x,p.y+.08,z,s.id))puddles.push({x,y:p.y+.047,z,yaw,pitch,scale:.4+hash(i,23)*.35});
+      }
+    }
+    const rubble=batch(root,gravelGeo,gravelMat,stones,(d,p)=>{d.position.set(p.x,p.y+p.scale*.25,p.z);d.rotation.set(p.r*4,p.yaw,p.r*2);d.scale.set(p.scale*1.3,p.scale*.6,p.scale);});
+    const wetPatches=batch(root,puddleGeo,puddleMat,puddles,(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.order="YXZ";d.rotation.set(-p.pitch,p.yaw,0);d.scale.set(p.scale,1,p.scale*1.9);});
+    if(rubble)details.push(rubble);if(wetPatches)details.push(wetPatches);
     batch(root,arc,steel,valid(sv.arches),(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.y=p.yaw;});
     batch(root,new THREE.BoxGeometry(.18,.06,.18),steel,valid(sv.bolts),(d,p)=>{d.position.set(p.x,p.y-.12,p.z);});
     const fixtures=valid(sv.lights);lights.push(...fixtures);
@@ -165,7 +226,9 @@ function undergroundScene(ug,geo,texture){
   }
   for(const st of ug.stopes){
     const g=new THREE.SphereGeometry(1,24,16),p=g.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+.12*hash(i%23,i%17);p.setXYZ(i,x*st.w*.57*f,Math.max(-.92,y)*st.h*.54*f,z*st.l*.57*f);}g.computeVertexNormals();
-    const m=new THREE.Mesh(g,mat(0x635342,{...texture,side:THREE.DoubleSide}));m.position.set(st.x,st.y,st.z);root.add(m);
+    const stopeMat=surfaces.ore.clone();stopeMat.vertexColors=false;stopeMat.color.setHex(0xbeb2a0);
+    const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*st.w*.9,uv.getY(i)*st.h*.65);
+    const m=new THREE.Mesh(g,stopeMat);m.position.set(st.x,st.y,st.z);root.add(m);
     sign(root,st.id+" · CASERÓN",st.x+st.w*.35,st.y-st.h/2+2.7,st.z,Math.PI/2,2);
   }
   for(const r of ug.refuges){
@@ -187,17 +250,21 @@ function undergroundScene(ug,geo,texture){
   }
   for(const s of ug.segments.filter(x=>x.id.startsWith("enlace_"))){const p=s.pts.at(-1);sign(root,s.levelId,p.x,p.y+3.6,p.z+1.8,0,2.5);}
   for(const mk of ug.trainingSector.markers){sign(root,mk.id+" · "+mk.label.split(". ").at(-1).split(" (")[0],mk.x,mk.y+2.8,mk.z+2,0,2.4);}
-  return {root,tunnelMeshes,lights,groups};
+  return {root,tunnelMeshes,lights,groups,details,materials:surfaces};
 }
 export function buildMineVisuals(scene,terrain,ug,geo,cfg){
-  const textures=rockTextures(),surface=surfaceScene(terrain,cfg,textures),underground=undergroundScene(ug,geo,textures);
+  const textures=rockTextures(),surface=surfaceScene(terrain,cfg,textures),underground=undergroundScene(ug,geo,createTunnelMaterials(512));
   scene.add(surface,underground.root);
   const lamps=Array.from({length:5},()=>{const l=new THREE.PointLight(0xe8e6d9,0,19,2);scene.add(l);return l;});
   let ticks=0;
   return {surface,underground,tunnelMeshes:underground.tunnelMeshes,update(s,camera){
     const inside=s.inUnderground;surface.visible=!inside||Math.hypot(s.x-cfg.underground.portal.x,s.z-cfg.underground.portal.z)<35;
     underground.root.visible=inside||Math.hypot(s.x-cfg.underground.portal.x,s.z-cfg.underground.portal.z)<40;
-    if(!inside){lamps.forEach(l=>l.intensity=0);return;}
+    if(!inside){lamps.forEach(l=>l.intensity=0);
+      if(underground.root.visible)for(const mesh of underground.tunnelMeshes)mesh.visible=mesh.geometry.boundingSphere.distanceToPoint(camera.position)<90;
+      return;}
+    // Limit the actual rendered tunnel geometry to nearby chunks (fog hides the transition).
+    for(const mesh of underground.tunnelMeshes)mesh.visible=mesh.geometry.boundingSphere.distanceToPoint(camera.position)<165;
     if(++ticks%8===1){
       const near=underground.lights.map(p=>[p,Math.hypot(p.x-camera.position.x,p.y-camera.position.y,p.z-camera.position.z)]).filter(v=>v[1]<32).sort((a,b)=>a[1]-b[1]);
       lamps.forEach((l,i)=>{if(!near[i]){l.intensity=0;return;}const p=near[i][0];l.position.set(p.x,p.y-.65,p.z);l.intensity=12;});

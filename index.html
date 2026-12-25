@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v5.0.0</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v5.0.1</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -184,7 +184,7 @@
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v5.0.0</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v5.0.1</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -198,7 +198,7 @@
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v5.0.0</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v5.0.1</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -210,7 +210,7 @@
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v5.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v5.0.1</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-world">Mapa y flota</button>
       <button class="btn" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
@@ -417,7 +417,7 @@
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v5.0.0 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v5.0.1 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -565,6 +565,8 @@
     const portalPos = WORLD_CONFIG.underground.portal;
     const visuals = buildMineVisuals(scene, terrainGen, ugData, geo, WORLD_CONFIG);
     const tunnelMeshes = visuals.tunnelMeshes;
+    const maxAnisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    for(const m of Object.values(visuals.underground.materials))for(const t of [m.map,m.normalMap,m.roughnessMap])if(t)t.anisotropy=Math.max(1,maxAnisotropy);
     // 6. Acopios Fragmentados y Zonas de Descarga
     const pileMeshes = new Map();
     const dumpZoneMeshes = new Map();
@@ -1125,8 +1127,8 @@
         camera.position.set(w.x,w.y,w.z);camera.lookAt(w.x-Math.sin(w.yaw)*8,w.y,w.z-Math.cos(w.yaw)*8);
         lhdHeadlight.intensity=0;lhdBeaconLight.intensity=0;rearWorkLight.intensity=0;
         walkLamp.position.copy(camera.position);walkLamp.target.position.set(w.x-Math.sin(w.yaw)*10,w.y-.3,w.z-Math.cos(w.yaw)*10);walkLamp.intensity=w.headlights?38:0;
-        hemiLight.intensity=w.inUnderground?.31:1.2;sunLight.intensity=w.inUnderground?0:2.35;
-        scene.background.setHex(w.inUnderground?0x171a1b:0xaec8dc);scene.fog.color.copy(scene.background);scene.fog.density=w.inUnderground?.025:.00065;
+        hemiLight.intensity=w.inUnderground?.43:1.2;sunLight.intensity=w.inUnderground?0:2.35;
+        scene.background.setHex(w.inUnderground?0x171a1b:0xaec8dc);scene.fog.color.copy(scene.background);scene.fog.density=w.inUnderground?.019:.00065;
         document.getElementById("m-level").textContent=w.levelId;document.getElementById("walk-position").textContent=w.levelId+" · "+w.laborId;
         visuals.update(w,camera);renderer.render(scene,camera);return;
       }
@@ -1173,10 +1175,10 @@
       const s = lhdUnit.physics.state;
       const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
       const undergroundView=cameraOverride?cameraOverride.pos[1]<-15:s.inUnderground;
-      hemiLight.intensity=undergroundView?.31:1.20;sunLight.intensity=undergroundView?0:2.35;
+      hemiLight.intensity=undergroundView?.43:1.20;sunLight.intensity=undergroundView?0:2.35;
       scene.background.setHex(undergroundView?0x171a1b:0xaec8dc);scene.fog.color.copy(scene.background);
-      scene.fog.density=undergroundView?.025:qualityPresets[currentQuality].fog*.43;
-      lhdHeadlight.intensity = s.headlights ? 70 : 0;
+      scene.fog.density=undergroundView?.019:qualityPresets[currentQuality].fog*.43;
+      lhdHeadlight.intensity = s.headlights ? 58 : 0;
       lhdHeadlight.position.set(s.x + fwdX * 3.5, s.y + 2.2, s.z + fwdZ * 3.5);
       lhdHeadlight.target.position.set(s.x + fwdX * 26, s.y + 1.0, s.z + fwdZ * 26);
       lhdBeaconLight.position.set(s.x, s.y + 3.1, s.z);

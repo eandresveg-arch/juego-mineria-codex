@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#d97706" />
+  <title>Minera Cerro Gris 3D — Simulador Minero v4.1 (Offline + Estabilizado)</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
+  <style>
+    :root {
+      --bg: #090d14;
+      --panel: rgba(11, 17, 27, 0.88);
+      --border: rgba(148, 163, 184, 0.24);
+      --amber: #f59e0b;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --touch-scale: 1;
+      --touch-opacity: 0.85;
+      --touch-offset-y: 12px;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    /* Loading Overlay */
+    #loading-screen {
+      position: fixed; inset: 0; z-index: 1000; background: radial-gradient(circle at 50% 35%, #162033 0%, #090d14 75%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; transition: opacity 0.3s ease;
+    }
+    #loading-screen.hidden { opacity: 0; pointer-events: none; }
+    .load-card { width: min(580px, 95vw); background: rgba(15, 23, 42, 0.94); border: 1px solid var(--border); border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+    .load-title { font-size: 20px; font-weight: 700; color: var(--amber); letter-spacing: 0.5px; margin: 0 0 4px; }
+    .load-sub { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+    .progress-track { width: 100%; height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+    .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #d97706, #f59e0b, #38bdf8); transition: width 0.2s ease; }
+    .progress-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+    #load-log { max-height: 170px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 11px; background: #060a10; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px; line-height: 1.45; color: #cbd5e1; }
+    .log-ok { color: #4ade80; }
+    .log-warn { color: #fbbf24; }
+    .log-err { color: #f87171; }
+    #btn-enter-sim { display: none; margin-top: 14px; width: 100%; padding: 11px; border: none; border-radius: 9px; background: var(--amber); color: #0b111b; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+    /* Top Bar */
+    #top-bar {
+      position: fixed; top: 8px; left: 8px; right: 8px; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none;
+    }
+    .bar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; pointer-events: auto; }
+    .pill {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px;
+      font-size: 11.5px; color: var(--text); backdrop-filter: blur(8px); display: flex; align-items: center; gap: 6px;
+    }
+    .btn {
+      background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 8px;
+      padding: 6px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: rgba(30, 41, 59, 0.95); border-color: var(--amber); }
+    .btn.active { background: rgba(245, 158, 11, 0.22); border-color: var(--amber); color: #fde68a; }
+    .btn.accent { background: #d97706; color: #090d14; border-color: #f59e0b; }
+    select.btn { padding: 5px 8px; }
+
+    /* Explicit Provisional / Error Banner */
+    #glb-warning-banner {
+      display: none; position: fixed; top: 48px; left: 50%; transform: translateX(-50%); z-index: 35;
+      background: rgba(127, 29, 29, 0.94); border: 1px solid #f87171; color: #fee2e2;
+      padding: 6px 14px; border-radius: 8px; font-size: 11.5px; max-width: 90vw; text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+
+    /* Context Hint Banner */
+    #context-banner {
+      position: fixed; top: 50px; left: 8px; z-index: 18; max-width: 360px;
+      background: var(--panel); border-left: 3px solid var(--amber); border-radius: 8px; padding: 7px 10px;
+      font-size: 11.5px; line-height: 1.35; backdrop-filter: blur(8px);
+    }
+    #context-banner b { color: var(--amber); }
+
+    /* Industrial Machinery HUD */
+    #machinery-hud {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 22;
+      width: min(780px, 96vw); background: rgba(9, 14, 23, 0.9); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 12px; backdrop-filter: blur(10px);
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; font-variant-numeric: tabular-nums;
+    }
+    .hud-cell { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148,163,184,0.14); border-radius: 7px; padding: 5px 7px; }
+    .hud-lbl { font-size: 9.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+    .hud-val { font-size: 13px; font-weight: 700; color: var(--text); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud-val.amber { color: var(--amber); }
+    .hud-val.cyan { color: var(--cyan); }
+    .hud-val.green { color: var(--green); }
+    .hud-val.red { color: var(--red); }
+    .fill-bar-wrap { width: 100%; height: 5px; background: #1e293b; border-radius: 4px; margin-top: 3px; overflow: hidden; }
+    .fill-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #22c55e); }
+
+    /* Clearance & GPU Diagnostic Panel */
+    #diag-panel {
+      display: none; position: fixed; top: 50px; right: 8px; z-index: 22; width: 295px;
+      background: var(--panel); border: 1px solid var(--cyan); border-radius: 10px; padding: 9px 11px;
+      font-size: 11px; line-height: 1.45; backdrop-filter: blur(8px);
+    }
+    #diag-panel h4 { margin: 0 0 6px; color: var(--cyan); font-size: 12px; }
+    .diag-row { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(148,163,184,0.12); padding: 2px 0; }
+    .diag-row strong { text-align: right; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Modal Panels */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 90; background: rgba(2, 6, 23, 0.78);
+      align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(4px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: min(900px, 96vw); max-height: 88vh; overflow-y: auto; background: #0f172a;
+      border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .modal-head h3 { margin: 0; font-size: 16px; color: var(--amber); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .kpi-box { background: #162033; border: 1px solid var(--border); border-radius: 9px; padding: 9px; }
+    .kpi-box .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .kpi-box .v { font-size: 17px; font-weight: 700; color: var(--text); margin-top: 2px; }
+    table.data-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 8px; }
+    table.data-tbl th, table.data-tbl td { border-bottom: 1px solid rgba(148,163,184,0.16); padding: 6px 8px; text-align: left; }
+    table.data-tbl th { color: var(--muted); font-weight: 600; background: #0b111b; }
+    #prod-chart { width: 100%; height: 140px; background: #080d16; border: 1px solid #1e293b; border-radius: 8px; margin-bottom: 12px; }
+
+    /* Android Multitouch Controls */
+    #touch-layer {
+      display: none; position: fixed; inset: 0; z-index: 30; pointer-events: none;
+      opacity: var(--touch-opacity);
+    }
+    #touch-layer.visible { display: block; }
+    .touch-cluster {
+      position: fixed; bottom: calc(105px + var(--touch-offset-y)); pointer-events: auto;
+      transform: scale(var(--touch-scale)); transform-origin: bottom center;
+    }
+    #touch-left { left: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    #touch-right { right: 16px; display: flex; gap: 10px; align-items: flex-end; }
+    #joy-base {
+      width: 118px; height: 118px; border-radius: 50%; background: rgba(15,23,42,0.72);
+      border: 2px solid rgba(245,158,11,0.55); position: relative;
+    }
+    #joy-knob {
+      width: 46px; height: 46px; border-radius: 50%; background: rgba(245,158,11,0.88);
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      box-shadow: 0 0 14px rgba(245,158,11,0.5);
+    }
+    .t-col { display: flex; flex-direction: column; gap: 7px; }
+    .t-btn {
+      min-width: 58px; height: 46px; padding: 0 10px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.82); border: 1.5px solid rgba(148,163,184,0.45);
+      color: var(--text); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+    .t-btn.pressed { background: rgba(245, 158, 11, 0.45); border-color: var(--amber); color: #fff; }
+    .t-btn.green { border-color: rgba(34,197,94,0.65); }
+    .t-btn.red { border-color: rgba(239,68,68,0.65); }
+    .t-btn.cyan { border-color: rgba(56,189,248,0.65); }
+
+    @media (max-width: 960px) {
+      #machinery-hud { grid-template-columns: repeat(4, 1fr); padding: 6px 8px; gap: 4px; }
+      .hud-val { font-size: 11.5px; }
+    }
+  </style>
+  <!-- 100% Dependencias Locales (Zero CDN externos) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Pantalla de Carga + Diagnóstico Gráfico -->
+  <div id="loading-screen">
+    <div class="load-card">
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1</h1>
+      <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
+      <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
+      <div class="progress-meta">
+        <span id="load-stage">Ejecutando diagnóstico gráfico WebGL...</span>
+        <span id="load-pct">0%</span>
+      </div>
+      <div id="load-log"></div>
+      <button id="btn-enter-sim">Ingresar al Sector Entrenamiento N-50 (Scooptram LHD V18)</button>
+    </div>
+  </div>
+
+  <!-- Barra Superior -->
+  <div id="top-bar">
+    <div class="bar-group">
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <button class="btn accent" id="btn-training-tp">Sector N-50</button>
+      <button class="btn" id="btn-portal-tp">Portal N0</button>
+      <button class="btn" id="btn-surface-tp">Rajo / Sup.</button>
+      <button class="btn" id="btn-cam">Cám: exterior</button>
+      <button class="btn" id="btn-diag">Gálibo / GPU</button>
+    </div>
+    <div class="bar-group">
+      <button class="btn" id="btn-excavate">Excavar Frente (X)</button>
+      <button class="btn" id="btn-prod">📊 Producción</button>
+      <button class="btn" id="btn-touch-toggle">📱 Táctil</button>
+      <button class="btn" id="btn-touch-cfg">⚙ Config</button>
+      <select class="btn" id="sel-quality" title="Calidad gráfica">
+        <option value="low">Calidad: Baja</option>
+        <option value="medium" selected>Calidad: Media (S25)</option>
+        <option value="high">Calidad: Alta (PC)</option>
+      </select>
+      <button class="btn" id="btn-save">💾 Guardar</button>
+      <button class="btn" id="btn-load">📂 Cargar</button>
+    </div>
+  </div>
+
+  <div id="glb-warning-banner"></div>
+
+  <div id="context-banner">
+    <b>Ciclo Productivo LHD V18 (N-50):</b>
+    <span id="ctx-msg">Enciende motor (I), suelta freno (P), avanza al Acopio N-50 (MK-4), carga (E) y descarga en Transferencia (F).</span>
+  </div>
+
+  <!-- Panel Diagnóstico Gálibo + Compatibilidad Gráfica -->
+  <div id="diag-panel">
+    <h4>Diagnóstico Gálibo 1:1 y Compatibilidad WebGL</h4>
+    <div class="diag-row"><span>API / GPU</span><strong id="d-gpu">--</strong></div>
+    <div class="diag-row"><span>Distancia caja mín.</span><strong id="d-wall">--</strong></div>
+    <div class="diag-row"><span>Holgura corona</span><strong id="d-crown">--</strong></div>
+    <div class="diag-row"><span>Holgura manga vent.</span><strong id="d-vent">--</strong></div>
+    <div class="diag-row"><span>Radio giro virtual</span><strong id="d-turn">--</strong></div>
+    <div class="diag-row"><span>Ancho barrido curva</span><strong id="d-swept">--</strong></div>
+    <div class="diag-row"><span>Chasis Trasero / Del.</span><strong id="d-frames">--</strong></div>
+    <div class="diag-row"><span>Estado interferencia</span><strong id="d-status">--</strong></div>
+    <div class="diag-row"><span>Estado modelo GLB</span><strong id="d-glb">--</strong></div>
+  </div>
+
+  <!-- HUD Industrial -->
+  <div id="machinery-hud">
+    <div class="hud-cell"><div class="hud-lbl">Velocidad / Marcha</div><div class="hud-val amber"><span id="h-spd">0.0</span> km/h · <span id="h-gear">N</span></div></div>
+    <div class="hud-cell"><div class="hud-lbl">Motor / RPM / Freno</div><div class="hud-val"><span id="h-eng">OFF</span> · <span id="h-rpm">0</span> · <span id="h-brk">PARK</span></div></div>
+    <div class="hud-cell"><div class="hud-lbl">Hidráulica (Simulada)</div><div class="hud-val cyan"><span id="h-press">0</span> bar · <span id="h-flow">0</span> L/m</div></div>
+    <div class="hud-cell"><div class="hud-lbl">Artic. / Brazo / Balde</div><div class="hud-val"><span id="h-steer">0</span>° / <span id="h-boom">0</span>° / <span id="h-bkt">0</span>°</div></div>
+    <div class="hud-cell">
+      <div class="hud-lbl">Balde (<span id="h-fill">0</span>%) · <span id="h-lith">Vacío</span></div>
+      <div class="hud-val green"><span id="h-load">0.0</span> t · Cu <span id="h-cu">0.00</span>%</div>
+      <div class="fill-bar-wrap"><div class="fill-bar" id="h-fill-bar"></div></div>
+    </div>
+    <div class="hud-cell"><div class="hud-lbl">Horóm. / Comb. / Aceite</div><div class="hud-val"><span id="h-hrs">0.00</span>h · <span id="h-fuel">420</span>L · <span id="h-temp">32</span>°C</div></div>
+    <div class="hud-cell" style="grid-column: span 3;"><div class="hud-lbl">Nivel / Labor / Coordenadas (1:1)</div><div class="hud-val" id="h-pos">N-50 · X:1090 Y:-50 Z:-1020</div></div>
+    <div class="hud-cell" style="grid-column: span 2;"><div class="hud-lbl">Luces / Baliza / Ciclo Activo</div><div class="hud-val"><span id="h-lights">LUCES ON</span> · Ciclo: <span id="h-cycle">0.0</span> s</div></div>
+    <div class="hud-cell"><div class="hud-lbl">Acciones Rápidas</div><div class="hud-val" style="font-size:10.5px;color:var(--amber)">I:Motor P:Park E:Cargar F:Desc.</div></div>
+  </div>
+
+  <!-- Controles Táctiles Multitouch -->
+  <div id="touch-layer">
+    <div class="touch-cluster" id="touch-left">
+      <div style="display:flex;gap:6px;">
+        <button class="t-btn" data-act="ignition">MOTOR</button>
+        <button class="t-btn" data-act="park">PARK</button>
+        <button class="t-btn" data-act="gear">F/N/R</button>
+        <button class="t-btn" data-act="lights">LUZ</button>
+      </div>
+      <div id="joy-base"><div id="joy-knob"></div></div>
+    </div>
+    <div class="touch-cluster" id="touch-right">
+      <div class="t-col">
+        <button class="t-btn cyan" data-hold="boomUp">BRAZO ▲</button>
+        <button class="t-btn cyan" data-hold="boomDn">BRAZO ▼</button>
+        <button class="t-btn cyan" data-hold="bktCurl">BALDE ▲</button>
+        <button class="t-btn cyan" data-hold="bktDump">BALDE ▼</button>
+      </div>
+      <div class="t-col">
+        <button class="t-btn green" data-hold="load">CARGAR</button>
+        <button class="t-btn green" data-hold="dump">DESCARG</button>
+        <button class="t-btn" data-act="cam">CÁM</button>
+        <button class="t-btn" data-act="exit">SALIR</button>
+      </div>
+      <div class="t-col">
+        <button class="t-btn green" style="height:78px;" data-hold="gas">ACEL</button>
+        <button class="t-btn red" style="height:64px;" data-hold="brake">FRENO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Panel de Producción -->
+  <div class="modal-backdrop" id="modal-prod">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>📊 Panel de Producción Minera y Balance de Masa (Tiempo Real)</h3>
+        <button class="btn" id="btn-close-prod">Cerrar</button>
+      </div>
+      <div class="kpi-grid" id="prod-kpis"></div>
+      <svg id="prod-chart" viewBox="0 0 700 140" preserveAspectRatio="none"></svg>
+      <h4 style="margin:6px 0;color:var(--cyan);font-size:13px;">Balance de Masa y Conservación de Cobre</h4>
+      <div class="kpi-grid" id="mb-kpis"></div>
+      <h4 style="margin:6px 0;color:var(--amber);font-size:13px;">Historial de Cargas y Descargas</h4>
+      <table class="data-tbl">
+        <thead><tr><th>Ciclo</th><th>Origen</th><th>Destino</th><th>Toneladas</th><th>Litología</th><th>Ley Cu</th><th>Tipo</th><th>Duración</th></tr></thead>
+        <tbody id="prod-history-body"><tr><td colspan="8" style="color:var(--muted)">Aún no se han completado ciclos de descarga.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Configuración Controles Táctiles -->
+  <div class="modal-backdrop" id="modal-touch-cfg">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <h3>⚙ Configuración Controles Táctiles Android</h3>
+        <button class="btn" id="btn-close-touch-cfg">Cerrar</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:12.5px;">
+        <label>Sensibilidad dirección: <strong id="lbl-sens">1.0</strong><br><input id="rng-sens" type="range" min="0.5" max="2.0" step="0.05" value="1.0" style="width:100%"></label>
+        <label>Tamaño controles: <strong id="lbl-scale">1.0</strong><br><input id="rng-scale" type="range" min="0.7" max="1.35" step="0.05" value="1.0" style="width:100%"></label>
+        <label>Posición vertical (px): <strong id="lbl-offy">12</strong><br><input id="rng-offy" type="range" min="0" max="90" step="2" value="12" style="width:100%"></label>
+        <label>Opacidad: <strong id="lbl-opac">0.85</strong><br><input id="rng-opac" type="range" min="0.35" max="1.0" step="0.05" value="0.85" style="width:100%"></label>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { WORLD_CONFIG } from "./config/worldConfig.js";
+    import { runGraphicsDiagnostics } from "./core/GraphicsDiagnostics.js";
+    import { GeologicalModel } from "./world/GeologicalModel.js";
+    import { BlockModel } from "./world/BlockModel.js";
+    import { TerrainGenerator } from "./world/TerrainGenerator.js";
+    import { UndergroundMineGenerator } from "./world/UndergroundMineGenerator.js";
+    import { TunnelMeshGenerator } from "./world/TunnelMeshGenerator.js";
+    import { buildTunnelRenderGeometry } from "./world/TunnelRenderGeometry.js";
+    import { ExcavationSystem } from "./world/ExcavationSystem.js";
+    import { CollisionSystem } from "./world/CollisionSystem.js";
+    import { SaveSystem } from "./core/SaveSystem.js";
+    import { AudioManager } from "./core/AudioManager.js";
+    import { EQUIPMENT_CATALOG } from "./machinery/EquipmentRegistry.js";
+    import { EquipmentManager } from "./machinery/EquipmentManager.js";
+    import { MaterialSystem } from "./production/MaterialSystem.js";
+    import { LoadingAndDumpingSystem } from "./production/LoadingAndDumpingSystem.js";
+    import { MassBalanceAndProduction } from "./production/MassBalanceAndProduction.js";
+
+    const loadBar = document.getElementById("load-bar");
+    const loadPct = document.getElementById("load-pct");
+    const loadStage = document.getElementById("load-stage");
+    const loadLog = document.getElementById("load-log");
+    const btnEnter = document.getElementById("btn-enter-sim");
+    const warnBanner = document.getElementById("glb-warning-banner");
+    const loadErrors = [];
+
+    function logLoad(msg, cls = "log-ok") {
+      const div = document.createElement("div");
+      div.className = cls;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      loadLog.appendChild(div);
+      loadLog.scrollTop = loadLog.scrollHeight;
+    }
+    function setProgress(pct, stage) {
+      loadBar.style.width = `${pct}%`;
+      loadPct.textContent = `${Math.round(pct)}%`;
+      if (stage) loadStage.textContent = stage;
+    }
+
+    // 0. Gestión segura de Service Worker (limpieza ante ?nosw=1 y prevención de versiones obsoletas)
+    const params = new URLSearchParams(location.search);
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      if (params.get("nosw") === "1") {
+        navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+        logLoad("Service Worker desactivado temporalmente (?nosw=1).", "log-warn");
+      } else {
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+          .then((reg) => {
+            reg.update().catch(() => {});
+            logLoad("Service Worker v4.1.1 activo (network-first, limpieza automática de cachés previas).");
+          })
+          .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
+      }
+    }
+
+    // 1. Diagnóstico Automático de Compatibilidad Gráfica (WebGL / GPU)
+    const gpuDiag = runGraphicsDiagnostics();
+    document.getElementById("d-gpu").textContent = `${gpuDiag.webglVersion} · ${gpuDiag.renderer}`;
+    if (!gpuDiag.webglSupported) {
+      setProgress(0, "Error de compatibilidad gráfica: WebGL no disponible");
+      logLoad("ERROR CRÍTICO: Este navegador/dispositivo no soporta WebGL.", "log-err");
+      for (const w of gpuDiag.warnings) logLoad(w, "log-err");
+      throw new Error("WebGL no soportado");
+    }
+    logLoad(`Gráficos: ${gpuDiag.webglVersion} | ${gpuDiag.renderer} | MaxTex ${gpuDiag.maxTextureSize}px | Perfil sugerido: ${gpuDiag.recommendedQuality}`);
+    for (const w of gpuDiag.warnings) logLoad(`Aviso GPU: ${w}`, "log-warn");
+
+    // 2. Inicializar Núcleo del Mundo y Ciclo Productivo
+    setProgress(15, "Generando topografía 5×5 km y modelo geológico...");
+    const geo = new GeologicalModel();
+    const blockModel = new BlockModel(geo);
+    const terrainGen = new TerrainGenerator();
+    const ugGen = new UndergroundMineGenerator();
+    const ugData = ugGen.generate();
+    const excavation = new ExcavationSystem(blockModel);
+    const collision = new CollisionSystem(terrainGen, ugData, excavation, WORLD_CONFIG.infrastructure);
+    const saveSystem = new SaveSystem();
+    const audio = new AudioManager();
+
+    const materialSystem = new MaterialSystem(ugData.trainingSector);
+    excavation.setOnExcavate((cav) => {
+      const pile = materialSystem.spawnFromExcavation(cav);
+      if (pile) syncPileMesh(pile);
+    });
+    const loadingSystem = new LoadingAndDumpingSystem(materialSystem, null);
+    const production = new MassBalanceAndProduction(materialSystem, loadingSystem);
+    loadingSystem.production = production;
+
+    const equipMgr = new EquipmentManager(collision, excavation);
+    const lhdUnit = equipMgr.selectEquipment("scooptram_lhd");
+    const trPark = ugData.trainingSector.parkingPos;
+    Object.assign(lhdUnit.physics.state, {
+      x: trPark.x, y: trPark.y, z: trPark.z, yaw: trPark.yaw,
+      inUnderground: true, laborId: "gal_entrenamiento_N50", levelId: "N-50"
+    });
+    logLoad(`Mundo listo: ${ugData.totalLinearKm} km subterráneos, ${ugData.stopes.length} caserones, ${ugData.refuges.length} refugios.`);
+
+    // 3. Configurar Motor WebGL Three.js (100% Local)
+    setProgress(28, "Inicializando escena Three.js local (0.178.0)...");
+    const container = document.getElementById("viewport");
+    const renderer = new THREE.WebGLRenderer({ antialias: !gpuDiag.isSoftwareRenderer, powerPreference: "high-performance", preserveDrawingBuffer: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1220);
+    scene.fog = new THREE.FogExp2(0x0b1220, 0.0016);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 4800);
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4b382a, 0.85);
+    scene.add(hemiLight);
+    const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.55);
+    sunLight.position.set(700, 1000, 450);
+    scene.add(sunLight);
+
+    const lhdHeadlight = new THREE.SpotLight(0xfff8e1, 55, 85, Math.PI * 0.30, 0.45, 1.3);
+    lhdHeadlight.target = new THREE.Object3D();
+    scene.add(lhdHeadlight, lhdHeadlight.target);
+    const lhdBeaconLight = new THREE.PointLight(0xf59e0b, 8, 22, 1.6);
+    scene.add(lhdBeaconLight);
+
+    const qualityPresets = {
+      low:    { dpr: 1.0,  shadows: false, far: 2200, fog: 0.0020 },
+      medium: { dpr: 1.5,  shadows: true,  far: 3200, fog: 0.0014 },
+      high:   { dpr: 2.0,  shadows: true,  far: 4800, fog: 0.0009 },
+    };
+    let currentQuality = gpuDiag.recommendedQuality;
+    function applyQuality(presetKey) {
+      currentQuality = qualityPresets[presetKey] ? presetKey : "medium";
+      const q = qualityPresets[currentQuality];
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.dpr));
+      renderer.shadowMap.enabled = q.shadows;
+      camera.far = q.far;
+      camera.updateProjectionMatrix();
+      scene.fog.density = q.fog;
+      document.getElementById("sel-quality").value = currentQuality;
+    }
+    applyQuality(currentQuality);
+
+    // 4. Normal map procedural PBR para roca
+    function createRockNormalMap() {
+      const c = document.createElement("canvas");
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+      const img = ctx.createImageData(128, 128);
+      for (let i = 0; i < img.data.length; i += 4) {
+        img.data[i] = Math.sin(i * 0.017) * 28 + 128;
+        img.data[i + 1] = Math.cos(i * 0.031) * 28 + 128;
+        img.data[i + 2] = 240;
+        img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 8);
+      return tex;
+    }
+    const rockNormal = createRockNormalMap();
+
+    // 5. Terreno 5×5 km + Infraestructura Superficial + Portal + Túneles + Caserones + Refugios
+    setProgress(42, "Construyendo terreno 5×5 km, rajo, portal, galerías y caserones...");
+    const tGeo = new THREE.PlaneGeometry(5000, 5000, 140, 140);
+    tGeo.rotateX(-Math.PI / 2);
+    const tPos = tGeo.attributes.position;
+    const tCol = new Float32Array(tPos.count * 3);
+    for (let i = 0; i < tPos.count; i++) {
+      const x = tPos.getX(i), z = tPos.getZ(i);
+      const y = terrainGen.sampleHeight(x, z);
+      tPos.setY(i, y);
+      const c = y < -80 ? [0.35, 0.28, 0.22] : y < -15 ? [0.48, 0.38, 0.28] : y > 160 ? [0.58, 0.46, 0.36] : [0.68, 0.53, 0.39];
+      tCol[i * 3] = c[0]; tCol[i * 3 + 1] = c[1]; tCol[i * 3 + 2] = c[2];
+    }
+    tGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
+    tGeo.computeVertexNormals();
+    scene.add(new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.05 })));
+
+    // Infraestructura superficial (Chancado, Planta, Talleres, Campamento)
+    const infraMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5, metalness: 0.3 });
+    for (const b of WORLD_CONFIG.infrastructure) {
+      if (!b.w || !b.d || b.type === "dump") continue;
+      const gy = terrainGen.sampleHeight(b.x, b.z);
+      const h = b.h || 14;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, h, b.d), b.type === "plant" ? roofMat : infraMat);
+      mesh.position.set(b.x, gy + h * 0.5, b.z);
+      scene.add(mesh);
+    }
+
+    // Marco estructural de hormigón del Portal N0 (480, 0, -560)
+    const portalPos = WORLD_CONFIG.underground.portal;
+    const portalGrp = new THREE.Group();
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+    const pLeft = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.2, 5.0), concreteMat);
+    pLeft.position.set(-3.4, 3.1, 0);
+    const pRight = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.2, 5.0), concreteMat);
+    pRight.position.set(3.4, 3.1, 0);
+    const pTop = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.5, 5.0), concreteMat);
+    pTop.position.set(0, 6.2, 0);
+    const pSign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.7, 0.2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f }));
+    pSign.position.set(0, 6.2, 2.6);
+    portalGrp.add(pLeft, pRight, pTop, pSign);
+    portalGrp.position.set(portalPos.x, terrainGen.sampleHeight(portalPos.x, portalPos.z), portalPos.z);
+    portalGrp.rotation.y = -0.82;
+    scene.add(portalGrp);
+
+    // Mallas irregulares de todas las galerías (incluyendo Sector Entrenamiento N-50)
+    const tunnelGen = new TunnelMeshGenerator(geo);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0.08, normalMap: rockNormal, side: THREE.DoubleSide });
+    const shotcreteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0.06, normalMap: rockNormal, side: THREE.DoubleSide });
+    for (const seg of ugData.segments) {
+      if (seg.type === "raise") continue;
+      const g = buildTunnelRenderGeometry(tunnelGen, seg);
+      if (!g) continue;
+      scene.add(new THREE.Mesh(g, seg.fortType === "shotcrete" ? shotcreteMat : rockMat));
+    }
+
+    // 10 Caserones (Sublevel Stoping) con geometría interior visible e iluminación de cámara
+    const stopeWallMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.92, normalMap: rockNormal, side: THREE.BackSide });
+    const stopeEdgeMat = new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.55 });
+    for (const st of ugData.stopes) {
+      const box = new THREE.BoxGeometry(st.w, st.h, st.l);
+      const chamber = new THREE.Mesh(box, stopeWallMat);
+      chamber.position.set(st.x, st.y, st.z);
+      scene.add(chamber);
+      const wire = new THREE.LineSegments(new THREE.EdgesGeometry(box), stopeEdgeMat);
+      wire.position.set(st.x, st.y, st.z);
+      scene.add(wire);
+    }
+    const stopeLight = new THREE.PointLight(0xfde68a, 45, 75, 1.2);
+    stopeLight.position.set(ugData.stopes[0].x, ugData.stopes[0].y, ugData.stopes[0].z);
+    scene.add(stopeLight);
+
+    // 4 Refugios Mineros Móviles
+    const refMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.35 });
+    for (const rf of ugData.refuges) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 7.2), refMat);
+      m.position.set(rf.x, rf.y + 1.4, rf.z);
+      scene.add(m);
+    }
+
+    // Balizas e iluminación del Sector Entrenamiento N-50
+    for (const mk of ugData.trainingSector.markers) {
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f })
+      );
+      pole.position.set(mk.x, mk.y + 1.1, mk.z);
+      scene.add(pole);
+    }
+    const n50L1 = new THREE.PointLight(0xffe4b5, 28, 75, 1.3);
+    n50L1.position.set(trPark.x + 15, trPark.y + 3.8, trPark.z);
+    const n50L2 = new THREE.PointLight(0xbae6fd, 28, 75, 1.3);
+    n50L2.position.set(ugData.trainingSector.muckPilePos.x, ugData.trainingSector.muckPilePos.y + 3.8, ugData.trainingSector.muckPilePos.z);
+    const n50L3 = new THREE.PointLight(0x86efac, 28, 75, 1.3);
+    n50L3.position.set(ugData.trainingSector.dumpPointPos.x, ugData.trainingSector.dumpPointPos.y + 3.8, ugData.trainingSector.dumpPointPos.z);
+    scene.add(n50L1, n50L2, n50L3);
+
+    // 6. Acopios Fragmentados y Zonas de Descarga
+    const pileMeshes = new Map();
+    const dumpZoneMeshes = new Map();
+    const rockInstGeo = new THREE.DodecahedronGeometry(0.28, 0);
+    const orePileMat = new THREE.MeshStandardMaterial({ color: 0x8c6239, roughness: 0.94, metalness: 0.14 });
+    const wastePileMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.95 });
+
+    function syncPileMesh(pile) {
+      let grp = pileMeshes.get(pile.id);
+      if (!grp) {
+        grp = new THREE.Group();
+        const mound = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.1, 10), pile.isOre ? orePileMat : wastePileMat);
+        mound.name = "mound";
+        mound.position.y = 0.85;
+        grp.add(mound);
+
+        const inst = new THREE.InstancedMesh(rockInstGeo, pile.isOre ? orePileMat : wastePileMat, 36);
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < 36; i++) {
+          const ang = (i / 36) * Math.PI * 2 * 3;
+          const rad = 0.8 + (i % 7) * 0.36;
+          dummy.position.set(Math.cos(ang) * rad, 0.2 + (i % 4) * 0.25, Math.sin(ang) * rad);
+          dummy.rotation.set(i * 0.7, i * 1.1, i * 0.4);
+          dummy.scale.setScalar(0.7 + (i % 5) * 0.25);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        }
+        grp.add(inst);
+        grp.position.set(pile.x, pile.y, pile.z);
+        scene.add(grp);
+        pileMeshes.set(pile.id, grp);
+      }
+      const frac = Math.max(0, pile.remainingTonnes / Math.max(1, pile.initialTonnes));
+      grp.visible = frac > 0.005;
+      const sc = Math.cbrt(Math.max(0.05, frac));
+      grp.scale.set(sc, Math.max(0.25, sc), sc);
+    }
+    for (const p of materialSystem.piles.values()) syncPileMesh(p);
+
+    for (const z of materialSystem.dumpZones.values()) {
+      const grp = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(z.radiusM * 0.55, z.radiusM * 0.65, 24),
+        new THREE.MeshBasicMaterial({ color: z.expectedType === "mineral" ? 0x22c55e : 0x94a3b8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.12;
+      grp.add(ring);
+      const accMound = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.8, 10), z.expectedType === "mineral" ? orePileMat : wastePileMat);
+      accMound.name = "accMound";
+      accMound.position.y = 0.7;
+      accMound.visible = false;
+      grp.add(accMound);
+      grp.position.set(z.x, z.y, z.z);
+      scene.add(grp);
+      dumpZoneMeshes.set(z.id, grp);
+    }
+
+    // 7. Envolvente Dinámica 2-Chasis
+    const diagGroup = new THREE.Group();
+    diagGroup.visible = false;
+    const rearWireMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+    const frontWireMat = new THREE.LineBasicMaterial({ color: 0x22c55e });
+    const rearLine = new THREE.LineLoop(new THREE.BufferGeometry(), rearWireMat);
+    const frontLine = new THREE.LineLoop(new THREE.BufferGeometry(), frontWireMat);
+    diagGroup.add(rearLine, frontLine);
+    scene.add(diagGroup);
+
+    function buildProvisionalMachine(spec) {
+      const g = new THREE.Group();
+      g.name = spec.nodes.root;
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5, metalness: 0.4 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+      const rear = new THREE.Mesh(new THREE.BoxGeometry(spec.audited.widthM * 0.9, 1.8, spec.audited.rearChassisLengthM || 4.5), bodyMat);
+      rear.position.set(0, 1.4, (spec.audited.rearChassisLengthM || 4.5) * 0.5);
+      g.add(rear);
+      const front = new THREE.Group();
+      front.name = spec.nodes.frontFrame || "Chasis_Delantero";
+      const fBody = new THREE.Mesh(new THREE.BoxGeometry(spec.audited.widthM * 0.85, 1.5, 3.2), bodyMat);
+      fBody.position.set(0, 1.3, -1.6);
+      front.add(fBody);
+      const boom = new THREE.Group();
+      boom.name = spec.nodes.boom || "Brazos_pivote";
+      boom.position.set(0, 1.58, -1.16);
+      const bucket = new THREE.Group();
+      bucket.name = spec.nodes.bucket || "Balde_pivote";
+      bucket.position.set(0, -1.14, -1.74);
+      boom.add(bucket);
+      front.add(boom);
+      g.add(front);
+      return g;
+    }
+
+    let bucketOreMesh = null;
+    function attachBucketOreMesh(rootObj) {
+      const bktNode = rootObj.getObjectByName("Balde_pivote") || rootObj;
+      bucketOreMesh = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.95, 1),
+        new THREE.MeshStandardMaterial({ color: 0x92623a, roughness: 0.92 })
+      );
+      bucketOreMesh.scale.set(1.25, 0.55, 0.9);
+      bucketOreMesh.position.set(0, 0.35, -0.35);
+      bucketOreMesh.visible = false;
+      bktNode.add(bucketOreMesh);
+    }
+
+    // 8. Carga Real de los 4 GLB con GLTFLoader Local
+    const gltfLoader = new GLTFLoader();
+    const glbLoadResults = {};
+    function loadGlbUnit(spec) {
+      return new Promise((resolve) => {
+        gltfLoader.load(
+          `./${spec.file}`,
+          (gltf) => {
+            const obj = gltf.scene;
+            let meshCount = 0;
+            obj.traverse((ch) => {
+              if (ch.isMesh) {
+                meshCount++;
+                ch.castShadow = currentQuality !== "low";
+                ch.receiveShadow = true;
+              }
+            });
+            scene.add(obj);
+            equipMgr.attachObject3D(spec.id, obj, "loaded_glb", null);
+            if (spec.id === "scooptram_lhd") attachBucketOreMesh(obj);
+            glbLoadResults[spec.id] = { ok: true, file: spec.file, meshCount };
+            logLoad(`[GLB OK] ${spec.file} cargado (${spec.audited.sizeMB} MB, ${meshCount} mallas).`, "log-ok");
+            resolve({ ok: true, spec, meshCount });
+          },
+          (xhr) => {
+            if (spec.priorityLoad && xhr.total > 0) {
+              setProgress(55 + (xhr.loaded / xhr.total) * 35, `Cargando ${spec.file} (${Math.round((xhr.loaded / xhr.total) * 100)}%)...`);
+            }
+          },
+          (err) => {
+            const reason = err?.message || "Recurso inaccesible";
+            loadErrors.push(`${spec.file}: ${reason}`);
+            glbLoadResults[spec.id] = { ok: false, file: spec.file, reason };
+            logLoad(`[ERROR GLB] ${spec.file}: ${reason}. Usando representación provisional explícita.`, "log-err");
+            const prov = buildProvisionalMachine(spec);
+            scene.add(prov);
+            equipMgr.attachObject3D(spec.id, prov, "provisional_error", reason);
+            if (spec.id === "scooptram_lhd") attachBucketOreMesh(prov);
+            resolve({ ok: false, spec, reason });
+          }
+        );
+      });
+    }
+
+    setProgress(55, "Cargando scooptram_lhd_v18.glb (GLTFLoader local)...");
+    const lhdSpec = EQUIPMENT_CATALOG.find(e => e.id === "scooptram_lhd");
+    await loadGlbUnit(lhdSpec);
+
+    setProgress(92, "Cargando los 3 modelos GLB restantes (diferido)...");
+    const deferredSpecs = EQUIPMENT_CATALOG.filter(e => !e.priorityLoad);
+    const allDeferredDone = Promise.all(deferredSpecs.map(s => loadGlbUnit(s))).then(() => {
+      if (loadErrors.length > 0) {
+        warnBanner.style.display = "block";
+        warnBanner.textContent = `⚠ REPRESENTACIÓN PROVISIONAL ACTIVA — Error en ${loadErrors.length} GLB (${loadErrors[0]}).`;
+      }
+    });
+
+    setProgress(100, "Simulador listo — Sector Entrenamiento Nivel -50");
+    btnEnter.style.display = "block";
+    btnEnter.addEventListener("click", () => {
+      document.getElementById("loading-screen").classList.add("hidden");
+      audio.unlock?.();
+    });
+
+    // 9. Controles Teclado + Multitouch Android
+    const keys = new Set();
+    const holdState = { gas: false, brake: false, boomUp: false, boomDn: false, bktCurl: false, bktDump: false, load: false, dump: false };
+    const touchCfg = { sensitivity: 1.0, scale: 1.0, offsetY: 12, opacity: 0.85 };
+    let joyPointerId = null;
+    let joySteer = 0;
+
+    function applyTouchConfig() {
+      document.documentElement.style.setProperty("--touch-scale", touchCfg.scale);
+      document.documentElement.style.setProperty("--touch-opacity", touchCfg.opacity);
+      document.documentElement.style.setProperty("--touch-offset-y", `${touchCfg.offsetY}px`);
+      document.getElementById("lbl-sens").textContent = touchCfg.sensitivity.toFixed(2);
+      document.getElementById("lbl-scale").textContent = touchCfg.scale.toFixed(2);
+      document.getElementById("lbl-offy").textContent = String(touchCfg.offsetY);
+      document.getElementById("lbl-opac").textContent = touchCfg.opacity.toFixed(2);
+    }
+    applyTouchConfig();
+
+    if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
+      document.getElementById("touch-layer").classList.add("visible");
+    }
+
+    const joyBase = document.getElementById("joy-base");
+    const joyKnob = document.getElementById("joy-knob");
+    joyBase.addEventListener("pointerdown", (e) => { joyPointerId = e.pointerId; joyBase.setPointerCapture(e.pointerId); updateJoy(e); });
+    joyBase.addEventListener("pointermove", (e) => { if (e.pointerId === joyPointerId) updateJoy(e); });
+    const endJoy = (e) => { if (e.pointerId !== joyPointerId) return; joyPointerId = null; joySteer = 0; joyKnob.style.transform = "translate(-50%, -50%)"; };
+    joyBase.addEventListener("pointerup", endJoy);
+    joyBase.addEventListener("pointercancel", endJoy);
+    function updateJoy(e) {
+      const r = joyBase.getBoundingClientRect();
+      const dx = Math.max(-42, Math.min(42, e.clientX - (r.left + r.width / 2)));
+      const dy = Math.max(-42, Math.min(42, e.clientY - (r.top + r.height / 2)));
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joySteer = Math.max(-1, Math.min(1, (-dx / 42) * touchCfg.sensitivity));
+    }
+
+    document.querySelectorAll("[data-hold]").forEach((btn) => {
+      const k = btn.dataset.hold;
+      const activeIds = new Set();
+      btn.addEventListener("pointerdown", (e) => { btn.setPointerCapture(e.pointerId); activeIds.add(e.pointerId); holdState[k] = true; btn.classList.add("pressed"); });
+      const release = (e) => { activeIds.delete(e.pointerId); if (activeIds.size === 0) { holdState[k] = false; btn.classList.remove("pressed"); } };
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+    });
+    document.querySelectorAll("[data-act]").forEach((btn) => btn.addEventListener("pointerdown", () => handleQuickAction(btn.dataset.act)));
+
+    function handleQuickAction(act) {
+      const u = equipMgr.getActiveUnit();
+      if (!u) return;
+      if (act === "ignition") u.physics.toggleIgnition();
+      else if (act === "park") u.physics.toggleParkingBrake();
+      else if (act === "gear") {
+        const order = ["F", "N", "R"];
+        u.physics.setGear(order[(order.indexOf(u.physics.state.gear) + 1) % 3]);
+      } else if (act === "lights") {
+        u.physics.state.headlights = !u.physics.state.headlights;
+        u.physics.state.workLights = u.physics.state.headlights;
+      } else if (act === "cam") {
+        const mode = equipMgr.cycleCameraMode();
+        document.getElementById("btn-cam").textContent = `Cám: ${mode}`;
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      keys.add(k);
+      if (k === "i") handleQuickAction("ignition");
+      if (k === "p") handleQuickAction("park");
+      if (k === "l") handleQuickAction("lights");
+      if (k === "c") handleQuickAction("cam");
+      if (k === "x") triggerExcavation();
+    });
+    window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+
+    function triggerExcavation() {
+      const cav = equipMgr.excavateWithActiveEquipment();
+      document.getElementById("ctx-msg").textContent = cav
+        ? `Excavado ${cav.id}: ${cav.tonnage} t (${cav.lithology}, Cu ${cav.cuPct}%) disponible como material fragmentado.`
+        : "Bloque ya extraído (prevención de doble contabilización).";
+    }
+
+    let cameraOverride = null;
+    document.getElementById("btn-training-tp").onclick = () => {
+      cameraOverride = null;
+      Object.assign(lhdUnit.physics.state, { x: trPark.x, y: trPark.y, z: trPark.z, yaw: trPark.yaw, speedMs: 0, inUnderground: true, levelId: "N-50" });
+    };
+    document.getElementById("btn-portal-tp").onclick = () => {
+      cameraOverride = null;
+      const ps = lhdSpec.portalSpawn;
+      Object.assign(lhdUnit.physics.state, { x: ps.x, y: ps.y, z: ps.z, yaw: ps.yaw, speedMs: 0, inUnderground: false, levelId: "N0" });
+    };
+    document.getElementById("btn-surface-tp").onclick = () => {
+      cameraOverride = null;
+      const gy = terrainGen.sampleHeight(520, 580);
+      Object.assign(lhdUnit.physics.state, { x: 520, y: gy, z: 580, yaw: -0.5, speedMs: 0, inUnderground: false, levelId: "Superficie" });
+    };
+    document.getElementById("btn-cam").onclick = () => { cameraOverride = null; handleQuickAction("cam"); };
+    document.getElementById("btn-excavate").onclick = triggerExcavation;
+    document.getElementById("btn-diag").onclick = (e) => {
+      const vis = !diagGroup.visible;
+      diagGroup.visible = vis;
+      document.getElementById("diag-panel").style.display = vis ? "block" : "none";
+      e.target.classList.toggle("active", vis);
+    };
+    document.getElementById("btn-touch-toggle").onclick = (e) => {
+      const tl = document.getElementById("touch-layer");
+      tl.classList.toggle("visible");
+      e.target.classList.toggle("active", tl.classList.contains("visible"));
+    };
+    document.getElementById("sel-quality").onchange = (e) => applyQuality(e.target.value);
+
+    const modalProd = document.getElementById("modal-prod");
+    document.getElementById("btn-prod").onclick = () => { renderProductionPanel(); modalProd.classList.add("open"); };
+    document.getElementById("btn-close-prod").onclick = () => modalProd.classList.remove("open");
+
+    const modalTouch = document.getElementById("modal-touch-cfg");
+    document.getElementById("btn-touch-cfg").onclick = () => modalTouch.classList.add("open");
+    document.getElementById("btn-close-touch-cfg").onclick = () => modalTouch.classList.remove("open");
+    document.getElementById("rng-sens").oninput = (e) => { touchCfg.sensitivity = Number(e.target.value); applyTouchConfig(); };
+    document.getElementById("rng-scale").oninput = (e) => { touchCfg.scale = Number(e.target.value); applyTouchConfig(); };
+    document.getElementById("rng-offy").oninput = (e) => { touchCfg.offsetY = Number(e.target.value); applyTouchConfig(); };
+    document.getElementById("rng-opac").oninput = (e) => { touchCfg.opacity = Number(e.target.value); applyTouchConfig(); };
+
+    document.getElementById("btn-save").onclick = async () => {
+      const snap = saveSystem.buildSnapshot({
+        machinery: equipMgr, excavation, material: materialSystem, loading: loadingSystem,
+        production, controlsConfig: touchCfg, graphicsQuality: currentQuality
+      });
+      await saveSystem.save("autosave", snap);
+      document.getElementById("ctx-msg").textContent = `Partida guardada — Balance Δ=${production.getMassBalance().massErrorTonnes} t.`;
+    };
+    document.getElementById("btn-load").onclick = async () => {
+      const snap = await saveSystem.load("autosave");
+      if (!snap) { document.getElementById("ctx-msg").textContent = "No hay partida guardada todavía."; return; }
+      saveSystem.restoreSnapshot(snap, { machinery: equipMgr, excavation, material: materialSystem, loading: loadingSystem, production });
+      if (snap.controlsConfig) { Object.assign(touchCfg, snap.controlsConfig); applyTouchConfig(); }
+      if (snap.graphicsQuality) applyQuality(snap.graphicsQuality);
+      for (const p of materialSystem.piles.values()) syncPileMesh(p);
+      document.getElementById("ctx-msg").textContent = `Partida restaurada sin duplicar masa.`;
+    };
+
+    function renderProductionPanel() {
+      const r = production.getProductionReport(lhdUnit);
+      const mb = r.massBalance;
+      document.getElementById("prod-kpis").innerHTML = [
+        ["Producción Acum.", `${r.accumulatedHauledTonnes.toFixed(1)} t`],
+        ["Ritmo (t/h)", `${r.tonnesPerHour} t/h`],
+        ["Ciclos", `${r.cycleCount}`],
+        ["Tiempo Medio Ciclo", `${r.avgCycleTimeS} s`],
+        ["Distancia Recorrida", `${r.distanceTraveledM} m`],
+        ["Operación / Detenido", `${r.operatingTimeS}s / ${r.idleTimeS}s`],
+        ["Combustible Usado", `${r.fuelConsumedL} L`],
+        ["Ley Media Transp.", `${r.avgHauledCuPct}% Cu`],
+        ["Productividad", `${r.productivityTkmH} t·km/h`],
+      ].map(([k, v]) => `<div class="kpi-box"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+      document.getElementById("mb-kpis").innerHTML = [
+        ["Inicial + Excavado", `${(mb.initialSeededTonnes + mb.excavatedTonnes).toFixed(1)} t`],
+        ["Fragmentado Disp.", `${mb.availableFragmentedTonnes.toFixed(1)} t`],
+        ["En Balde LHD", `${mb.loadedInBucketTonnes.toFixed(1)} t`],
+        ["Descargado (Min/Est)", `${mb.oreTonnes} / ${mb.wasteTonnes} t`],
+        ["Cu Contenido Total", `${mb.containedCuTonnes.toFixed(3)} t`],
+        ["Error Conservación", `${mb.massErrorTonnes} t (${mb.isConserved ? "OK" : "ERR"})`],
+      ].map(([k, v]) => `<div class="kpi-box"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+      const svg = document.getElementById("prod-chart");
+      if (r.history.length === 0) {
+        svg.innerHTML = `<text x="350" y="75" text-anchor="middle" fill="#64748b" font-size="13">Completa un ciclo de carguío y descarga para graficar producción real</text>`;
+      } else {
+        const maxT = Math.max(15, ...r.history.map(h => h.tonnes));
+        const bw = Math.min(48, 620 / Math.max(1, r.history.length) - 8);
+        svg.innerHTML = r.history.map((h, i) => {
+          const x = 40 + i * (bw + 10);
+          const bh = (h.tonnes / maxT) * 95;
+          const y = 115 - bh;
+          return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="3" fill="${h.isOre ? "#f59e0b" : "#64748b"}"/>` +
+                 `<text x="${x + bw/2}" y="${y - 4}" text-anchor="middle" fill="#e2e8f0" font-size="10">${h.tonnes.toFixed(1)}t</text>` +
+                 `<text x="${x + bw/2}" y="132" text-anchor="middle" fill="#94a3b8" font-size="10">C${h.cycleNo}</text>`;
+        }).join("");
+      }
+      const tbody = document.getElementById("prod-history-body");
+      tbody.innerHTML = r.history.length
+        ? r.history.map(h => `<tr><td>#${h.cycleNo}</td><td>${h.originId}</td><td>${h.destinationId}</td><td>${h.tonnes.toFixed(2)} t</td><td>${h.lithology}</td><td>${h.cuPct}%</td><td>${h.isOre ? "Mineral" : "Estéril"}</td><td>${h.cycleTimeS} s</td></tr>`).join("")
+        : `<tr><td colspan="8" style="color:var(--muted)">Aún no se han completado ciclos de descarga.</td></tr>`;
+    }
+
+    // 10. Bucle Principal y Handle de Verificación en Navegador
+    let lastTime = performance.now();
+    let fpsFrames = 0, fpsLast = performance.now();
+
+    function updateCamera(u) {
+      if (cameraOverride) {
+        camera.position.set(...cameraOverride.pos);
+        camera.lookAt(...cameraOverride.look);
+        return;
+      }
+      const s = u.physics.state;
+      const mode = equipMgr.activeCameraMode;
+      const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
+      if (mode === "interior") {
+        camera.position.set(s.x - Math.cos(s.yaw) * 0.65, s.y + 2.15, s.z + Math.sin(s.yaw) * 0.65);
+        camera.lookAt(s.x + fwdX * 14, s.y + 1.8, s.z + fwdZ * 14);
+      } else if (mode === "bucket") {
+        const tip = loadingSystem.getBucketTipWorld(u);
+        camera.position.set(s.x + fwdX * 2.2, s.y + 2.7, s.z + fwdZ * 2.2);
+        camera.lookAt(tip.x, tip.y - 0.3, tip.z);
+      } else if (mode === "inspection") {
+        const t = performance.now() * 0.0004;
+        camera.position.set(s.x + Math.cos(t) * 11, s.y + 4.0, s.z + Math.sin(t) * 11);
+        camera.lookAt(s.x, s.y + 1.5, s.z);
+      } else {
+        camera.position.set(s.x - fwdX * 11.5, s.y + 4.2, s.z - fwdZ * 11.5);
+        camera.lookAt(s.x + fwdX * 3.5, s.y + 1.7, s.z + fwdZ * 3.5);
+      }
+    }
+
+    function stepSimulation(dt) {
+      let throttle = 0;
+      if (keys.has("w") || keys.has("arrowup") || holdState.gas) throttle += 1;
+      if (keys.has("s") || keys.has("arrowdown")) throttle -= 1;
+      let steer = joySteer;
+      if (keys.has("a") || keys.has("arrowleft")) steer += 1;
+      if (keys.has("d") || keys.has("arrowright")) steer -= 1;
+      steer = Math.max(-1, Math.min(1, steer));
+
+      const brake = keys.has(" ") || holdState.brake;
+      const boomIn = (keys.has("r") || holdState.boomUp ? 1 : 0) - (keys.has("v") || holdState.boomDn ? 1 : 0);
+      const bktIn = (keys.has("q") || holdState.bktCurl ? 1 : 0) - (keys.has("t") || holdState.bktDump ? 1 : 0);
+
+      equipMgr.update(dt, {
+        throttle, steer, brake,
+        useGearSelector: holdState.gas && !keys.has("w") && !keys.has("s"),
+        actuators: { boom: boomIn, bucket: bktIn },
+      });
+
+      const bkt = loadingSystem.update(lhdUnit, dt, {
+        loadActive: keys.has("e") || holdState.load,
+        dumpActive: keys.has("f") || holdState.dump,
+      });
+      production.step(dt, lhdUnit);
+
+      for (const p of materialSystem.piles.values()) syncPileMesh(p);
+      for (const z of materialSystem.dumpZones.values()) {
+        const grp = dumpZoneMeshes.get(z.id);
+        if (grp) {
+          const m = grp.getObjectByName("accMound");
+          if (m) {
+            m.visible = z.totalTonnes > 0.1;
+            const sc = Math.min(2.2, Math.cbrt(Math.max(0.1, z.totalTonnes / 25)));
+            m.scale.set(sc, sc, sc);
+          }
+        }
+      }
+      if (bucketOreMesh) {
+        bucketOreMesh.visible = bkt.tonnes > 0.05;
+        bucketOreMesh.scale.set(1.25, 0.2 + Math.max(0.15, bkt.fillPct / 100) * 0.6, 0.9);
+      }
+
+      const s = lhdUnit.physics.state;
+      const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
+      lhdHeadlight.intensity = s.headlights ? 55 : 0;
+      lhdHeadlight.position.set(s.x + fwdX * 3.5, s.y + 2.2, s.z + fwdZ * 3.5);
+      lhdHeadlight.target.position.set(s.x + fwdX * 26, s.y + 1.0, s.z + fwdZ * 26);
+      lhdBeaconLight.position.set(s.x, s.y + 3.1, s.z);
+      lhdBeaconLight.intensity = s.beacon && s.engineOn ? 10 : 0;
+
+      if (diagGroup.visible) {
+        const cl = lhdUnit.physics.clearance;
+        if (cl.rearCorners.length === 4 && cl.frontCorners.length === 4) {
+          rearLine.geometry.setFromPoints(cl.rearCorners.map(c => new THREE.Vector3(c.x, s.y + 0.35, c.z)));
+          frontLine.geometry.setFromPoints(cl.frontCorners.map(c => new THREE.Vector3(c.x, s.y + 0.35, c.z)));
+          rearWireMat.color.setHex(s.rearFrameCollided ? 0xef4444 : 0x38bdf8);
+          frontWireMat.color.setHex(s.frontFrameCollided ? 0xef4444 : 0x22c55e);
+        }
+        document.getElementById("d-wall").textContent = `${cl.minWallDistM} m`;
+        document.getElementById("d-crown").textContent = `${cl.crownClearanceM} m`;
+        document.getElementById("d-vent").textContent = `${cl.ventDuctClearanceM} m`;
+        document.getElementById("d-turn").textContent = isFinite(cl.virtualTurnRadiusM) ? `${cl.virtualTurnRadiusM} m` : "Recto";
+        document.getElementById("d-swept").textContent = `${cl.sweptWidthM} m`;
+        document.getElementById("d-frames").textContent = `${s.rearFrameCollided ? "ROCE" : "OK"} / ${s.frontFrameCollided ? "ROCE" : "OK"}`;
+        document.getElementById("d-status").textContent = cl.interferenceDetail;
+        document.getElementById("d-glb").textContent = lhdUnit.loadStatus === "loaded_glb" ? "GLB Real OK" : "PROVISIONAL";
+      }
+
+      const h = lhdUnit.hydraulics.hydraulics;
+      document.getElementById("h-spd").textContent = (Math.abs(s.speedMs) * 3.6).toFixed(1);
+      document.getElementById("h-gear").textContent = s.gear;
+      document.getElementById("h-eng").textContent = s.engineOn ? "ON" : "OFF";
+      document.getElementById("h-rpm").textContent = Math.round(s.rpm);
+      document.getElementById("h-brk").textContent = s.parkingBrake ? "PARK" : s.serviceBrake ? "FRENO" : "LIBRE";
+      document.getElementById("h-press").textContent = Math.round(h.pumpPressureBar);
+      document.getElementById("h-flow").textContent = Math.round(h.flowLpm);
+      document.getElementById("h-steer").textContent = (s.steerAngleRad * 57.3).toFixed(0);
+      document.getElementById("h-boom").textContent = ((lhdUnit.hydraulics.actuators.boom?.value || 0) * 57.3).toFixed(0);
+      document.getElementById("h-bkt").textContent = ((lhdUnit.hydraulics.actuators.bucket?.value || 0) * 57.3).toFixed(0);
+      document.getElementById("h-fill").textContent = bkt.fillPct.toFixed(0);
+      document.getElementById("h-fill-bar").style.width = `${bkt.fillPct}%`;
+      document.getElementById("h-lith").textContent = bkt.lithology;
+      document.getElementById("h-load").textContent = bkt.tonnes.toFixed(1);
+      document.getElementById("h-cu").textContent = bkt.cuPct.toFixed(2);
+      document.getElementById("h-hrs").textContent = s.hours.toFixed(2);
+      document.getElementById("h-fuel").textContent = Math.round(s.fuelLiters);
+      document.getElementById("h-temp").textContent = Math.round(h.oilTempC);
+      document.getElementById("h-pos").textContent = `${s.levelId} · ${s.laborId} · X:${Math.round(s.x)} Y:${Math.round(s.y)} Z:${Math.round(s.z)}`;
+      document.getElementById("h-lights").textContent = `${s.headlights ? "LUCES ON" : "LUCES OFF"}${s.reverseAlarmActive ? " · 🔊REV" : ""}`;
+      document.getElementById("h-cycle").textContent = production.currentCycleTimeS.toFixed(1);
+      document.getElementById("ctx-msg").textContent = bkt.statusMessage;
+
+      updateCamera(lhdUnit);
+      renderer.render(scene, camera);
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      stepSimulation(dt);
+
+      fpsFrames++;
+      if (now - fpsLast >= 600) {
+        document.getElementById("fps-badge").textContent = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS`;
+        document.getElementById("dc-badge").textContent = `${renderer.info.render.calls} DC`;
+        fpsFrames = 0;
+        fpsLast = now;
+      }
+    }
+
+    // Handle estructurado de inspección y captura para pruebas automatizadas en navegador real
+    window.__MCG_DEBUG__ = {
+      waitAllGlbs: () => allDeferredDone.then(() => glbLoadResults),
+      getStatus: () => ({
+        gpuDiag,
+        glbLoadResults,
+        loadErrors,
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        lhdState: { ...lhdUnit.physics.state },
+        bucket: { ...loadingSystem.bucket },
+        production: production.getProductionReport(lhdUnit),
+      }),
+      setViewPreset: (name) => {
+        if (name === "superficie") {
+          scene.background.setHex(0x87b4d9);
+          scene.fog.color.setHex(0x87b4d9);
+          cameraOverride = { pos: [950, 290, 920], look: [350, -10, 420] };
+        } else if (name === "rajo") {
+          scene.background.setHex(0x87b4d9);
+          scene.fog.color.setHex(0x87b4d9);
+          cameraOverride = { pos: [-420, 140, -180], look: [-860, -175, -490] };
+        } else if (name === "portal") {
+          scene.background.setHex(0x87b4d9);
+          scene.fog.color.setHex(0x87b4d9);
+          const py = terrainGen.sampleHeight(portalPos.x, portalPos.z);
+          cameraOverride = { pos: [portalPos.x - 16, py + 6.5, portalPos.z + 18], look: [portalPos.x, py + 2.5, portalPos.z] };
+        } else if (name === "galerias") {
+          scene.background.setHex(0x0b1220);
+          scene.fog.color.setHex(0x0b1220);
+          cameraOverride = { pos: [trPark.x + 28, trPark.y + 2.6, trPark.z], look: [trPark.x + 65, trPark.y + 1.8, trPark.z] };
+        } else if (name === "caserones") {
+          scene.background.setHex(0x0b1220);
+          scene.fog.color.setHex(0x0b1220);
+          const st = ugData.stopes[0];
+          cameraOverride = { pos: [st.x - st.w * 0.35, st.y - 4, st.z + st.l * 0.35], look: [st.x, st.y + 2, st.z - 6] };
+        } else if (name === "scooptram") {
+          scene.background.setHex(0x0b1220);
+          scene.fog.color.setHex(0x0b1220);
+          cameraOverride = null;
+          const s = lhdUnit.physics.state;
+          cameraOverride = { pos: [s.x + 7.2, s.y + 2.9, s.z + 6.8], look: [s.x, s.y + 1.4, s.z] };
+        } else {
+          cameraOverride = null;
+        }
+        stepSimulation(0.016);
+      },
+      runUiProductiveCycle: () => {
+        cameraOverride = null;
+        // 1. Encender motor y soltar freno vía acción real de UI
+        if (!lhdUnit.physics.state.engineOn) handleQuickAction("ignition");
+        if (lhdUnit.physics.state.parkingBrake) handleQuickAction("park");
+        // 2. Posicionar frente al Acopio N-50 y ejecutar carguío progresivo
+        const mp = ugData.trainingSector.muckPilePos;
+        Object.assign(lhdUnit.physics.state, { x: mp.x, y: mp.y, z: mp.z + 5.4, yaw: 0, speedMs: 0, inUnderground: true });
+        holdState.load = true;
+        for (let i = 0; i < 65; i++) stepSimulation(0.05);
+        holdState.load = false;
+        const afterLoad = { tonnes: loadingSystem.bucket.tonnes, fillPct: loadingSystem.bucket.fillPct, cuPct: loadingSystem.bucket.cuPct };
+        // 3. Conducir un tramo cargado (verificando HUD y distancia) y llegar a Punto Descarga N-50
+        holdState.gas = true;
+        for (let i = 0; i < 20; i++) stepSimulation(0.05);
+        holdState.gas = false;
+        const dp = ugData.trainingSector.dumpPointPos;
+        Object.assign(lhdUnit.physics.state, { x: dp.x, y: dp.y, z: dp.z + 4.6, yaw: 0, speedMs: 0, inUnderground: true });
+        holdState.dump = true;
+        for (let i = 0; i < 65; i++) stepSimulation(0.05);
+        holdState.dump = false;
+        renderProductionPanel();
+        return {
+          afterLoad,
+          afterDump: production.getProductionReport(lhdUnit),
+        };
+      },
+    };
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

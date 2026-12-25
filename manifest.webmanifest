@@ -1,0 +1,12 @@
+{
+  "name": "Minera Cerro Gris — Simulador Minero 3D",
+  "short_name": "Cerro Gris 3D",
+  "description": "Simulador minero 3D de mundo abierto (5x5x1 km) con Scooptram LHD V18 operativo y ciclo productivo completo.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#090d14",
+  "theme_color": "#d97706",
+  "categories": ["games", "simulation"]
+}

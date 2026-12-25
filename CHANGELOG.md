@@ -1,5 +1,11 @@
 # Registro de Cambios (CHANGELOG) — Minera Cerro Gris 3D
 
+## [4.1.2] — 2026-12-24 (Corrección de galerías invertidas)
+- Corregida la base vertical de la malla: piso a su cota nominal, corona por encima y normales interiores.
+- Cámara exterior/de inspección restringida por raycast contra roca y gálibo de navegación, sin mover físicamente el LHD.
+- Verificación geométrica con rayos arriba/abajo en 26 galerías; 24 pruebas de regresión y 4 modelos GLB aprobados.
+- Pendiente: inspección WebGL en dispositivo real; las intersecciones aún no son una unión booleana integral.
+
 ## [4.1.0] — 2026-12-22 (Fase de Estabilización Integral Offline)
 ### Estabilizado y Corregido
 - **Zero CDN externos:** Integración local de Three.js `0.178.0` (`three.module.min.js`, `three.core.min.js`), `GLTFLoader.js` y `BufferGeometryUtils.js` en `vendor/three/`.

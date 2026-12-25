@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v4.1 (Offline + Estabilizado)</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v4.1.2 (Offline + Estabilizado)</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -181,7 +181,7 @@
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1.2</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -196,7 +196,7 @@
   <!-- Barra Superior -->
   <div id="top-bar">
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1.2</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
       <button class="btn" id="btn-surface-tp">Rajo / Sup.</button>
@@ -374,7 +374,7 @@
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v4.1.1 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v4.1.2 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -537,11 +537,14 @@
     const tunnelGen = new TunnelMeshGenerator(geo);
     const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0.08, normalMap: rockNormal, side: THREE.DoubleSide });
     const shotcreteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0.06, normalMap: rockNormal, side: THREE.DoubleSide });
+    const tunnelMeshes = [];
     for (const seg of ugData.segments) {
       if (seg.type === "raise") continue;
       const g = buildTunnelRenderGeometry(tunnelGen, seg);
       if (!g) continue;
-      scene.add(new THREE.Mesh(g, seg.fortType === "shotcrete" ? shotcreteMat : rockMat));
+      const mesh = new THREE.Mesh(g, seg.fortType === "shotcrete" ? shotcreteMat : rockMat);
+      tunnelMeshes.push(mesh);
+      scene.add(mesh);
     }
 
     // 10 Caserones (Sublevel Stoping) con geometría interior visible e iluminación de cámara
@@ -946,6 +949,31 @@
     let lastTime = performance.now();
     let fpsFrames = 0, fpsLast = performance.now();
 
+    // Constrain chase/orbit cameras to the actual rock shell, not only the car.
+    const cameraRay = new THREE.Raycaster();
+    const cameraAnchor = new THREE.Vector3();
+    const cameraDirection = new THREE.Vector3();
+    function constrainUndergroundCamera(s) {
+      cameraAnchor.set(s.x, s.y + 2.2, s.z);
+      cameraDirection.subVectors(camera.position, cameraAnchor);
+      const distance = cameraDirection.length();
+      if (distance < 0.01) return;
+      cameraDirection.normalize();
+      cameraRay.set(cameraAnchor, cameraDirection);
+      cameraRay.near = 0.05;
+      cameraRay.far = distance;
+      const hit = cameraRay.intersectObjects(tunnelMeshes, false)[0];
+      if (hit) camera.position.copy(cameraAnchor).addScaledVector(cameraDirection, Math.max(0, hit.distance - 0.45));
+      // Open gallery ends have no cap: also check the projected navigation envelope.
+      for (let i = 0; i < 20; i++) {
+        const p = camera.position;
+        const env = collision.findNearestUndergroundEnvelope(p.x, p.y, p.z);
+        if (env && env.kind === "tunnel" && env.horizDist < env.rawHalfWidth - 0.45
+            && p.y >= env.floorY + 0.35 && p.y <= env.ceilingY - 0.2) break;
+        camera.position.lerp(cameraAnchor, 0.35);
+      }
+    }
+
     function updateCamera(u) {
       if (cameraOverride) {
         camera.position.set(...cameraOverride.pos);
@@ -964,10 +992,13 @@
         camera.lookAt(tip.x, tip.y - 0.3, tip.z);
       } else if (mode === "inspection") {
         const t = performance.now() * 0.0004;
-        camera.position.set(s.x + Math.cos(t) * 11, s.y + 4.0, s.z + Math.sin(t) * 11);
+        camera.position.set(s.x + Math.cos(t) * 11, s.y + (s.inUnderground ? 3.1 : 4.0), s.z + Math.sin(t) * 11);
+        if (s.inUnderground) constrainUndergroundCamera(s);
         camera.lookAt(s.x, s.y + 1.5, s.z);
       } else {
-        camera.position.set(s.x - fwdX * 11.5, s.y + 4.2, s.z - fwdZ * 11.5);
+        const chase = s.inUnderground ? 10 : 11.5;
+        camera.position.set(s.x - fwdX * chase, s.y + (s.inUnderground ? 3.35 : 4.2), s.z - fwdZ * chase);
+        if (s.inUnderground) constrainUndergroundCamera(s);
         camera.lookAt(s.x + fwdX * 3.5, s.y + 1.7, s.z + fwdZ * 3.5);
       }
     }

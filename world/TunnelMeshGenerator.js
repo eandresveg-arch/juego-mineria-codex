@@ -61,10 +61,11 @@ export class TunnelMeshGenerator {
       if (rLen < 1e-4) { rx = 1; ry = 0; rz = 0; rLen = 1; }
       rx /= rLen; ry /= rLen; rz /= rLen;
 
-      // Local vertical orthogonal up = cross(right, tangent)
-      const ux = ry * tz - rz * ty;
-      const uy = rz * tx - rx * tz;
-      const uz = rx * ty - ry * tx;
+      // Local vertical = cross(tangent, right): positive Y, even on ramps.
+      // The opposite cross product had flipped the crown BELOW the floor.
+      const ux = ty * rz - tz * ry;
+      const uy = tz * rx - tx * rz;
+      const uz = tx * ry - ty * rx;
 
       // Overbreak localized near junctions or fractured rock
       const geoSample = this.geo ? this.geo.sample(p.x, p.y, p.z) : { lithology: "andesita", moisture: 0.3, cuPct: 0.1, fracturing: 0.4 };
@@ -83,7 +84,7 @@ export class TunnelMeshGenerator {
         if (prof.y > ringMaxY) ringMaxY = prof.y;
 
         // World position (floor sits at p.y, center at p.y + height * 0.5)
-        const localY = prof.y + height * 0.5;
+        const localY = prof.y + height * overbreak * 0.5;
         const wx = p.x + rx * prof.x + ux * localY;
         const wy = p.y + ry * prof.x + uy * localY;
         const wz = p.z + rz * prof.x + uz * localY;
@@ -112,7 +113,7 @@ export class TunnelMeshGenerator {
         const c = (i + 1) * stride + (j + 1);
         const d = i * stride + (j + 1);
         // Open ends: no cap triangles -> intersections remain physically open!
-        indices.push(a, c, b, a, d, c);
+        indices.push(a, b, c, a, c, d);
       }
     }
 

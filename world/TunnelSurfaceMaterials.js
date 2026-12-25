@@ -129,3 +129,37 @@ export function createTunnelMaterials(size=512){
   }
   return materials;
 }
+
+// World-space projections share scale and phase across all tile boundaries.
+// The material clones used on props keep their own local UVs.
+export function finishRock(material,base){
+  material.customProgramCacheKey=()=>"cerro-gris-rock-7";
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.cgBase={value:base};
+    const varyings="varying float cgMix; varying vec3 cgPos; varying vec3 cgN;\n";
+    shader.vertexShader="attribute float cgFade;\n"+varyings+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n cgMix=cgFade; cgPos=position/2.8; cgN=normal;");
+    shader.fragmentShader="uniform sampler2D cgBase;\n"+varyings+shader.fragmentShader.replace("#include <map_fragment>",`
+      vec3 cgWeights=abs(normalize(cgN));
+      cgWeights*=cgWeights;
+      cgWeights*=cgWeights;
+      cgWeights/=max(dot(cgWeights,vec3(1.)),0.001);
+      vec3 cgColor=texture2D(map,cgPos.zy).rgb*cgWeights.x+
+                   texture2D(map,cgPos.xz).rgb*cgWeights.y+
+                   texture2D(map,cgPos.xy).rgb*cgWeights.z;
+      vec3 cgStone=texture2D(cgBase,cgPos.zy).rgb*cgWeights.x+
+                   texture2D(cgBase,cgPos.xz).rgb*cgWeights.y+
+                   texture2D(cgBase,cgPos.xy).rgb*cgWeights.z;
+      diffuseColor.rgb*=mix(cgStone,cgColor,smoothstep(0.,1.,cgMix));
+    `).replace("#include <normal_fragment_maps>",`
+      vec2 cgX=texture2D(normalMap,cgPos.zy).xy*2.-1.;
+      vec2 cgY=texture2D(normalMap,cgPos.xz).xy*2.-1.;
+      vec2 cgZ=texture2D(normalMap,cgPos.xy).xy*2.-1.;
+      vec3 cgBump=vec3(0.,cgX.y,cgX.x)*cgWeights.x+
+                  vec3(cgY.x,0.,cgY.y)*cgWeights.y+
+                  vec3(cgZ,0.)*cgWeights.z;
+      vec3 cgView=mat3(viewMatrix)*cgBump;
+      normal=normalize(normal+(cgView-normal*dot(normal,cgView))*normalScale.x*(.35+.65*cgMix));
+    `);
+  };
+}

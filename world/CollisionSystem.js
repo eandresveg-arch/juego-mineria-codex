@@ -90,7 +90,17 @@ export class CollisionSystem {
 
     if (this.excavation) {
       const cav = this.excavation.isInsideExcavatedVolume(x, y, z);
-      if (cav) {
+      if(cav?.underground){
+        const dist=Math.hypot(x-cav.x,z-cav.z);
+        const hw=Math.sqrt(Math.max(0,cav.radius**2-1.8**2));
+        if(!bestInside||hw-dist>best.wallMarginM){
+          const crown=Math.sqrt(Math.max(0,cav.radius**2-dist**2));
+          return {kind:"excavated",id:cav.id,levelId:cav.levelId||best?.levelId,
+            floorY:cav.y-1.8,ceilingY:cav.y+crown,rawHeight:1.8+crown,
+            centerX:cav.x,centerZ:cav.z,horizDist:dist,rawHalfWidth:hw,
+            halfWidth:hw-this.playerRadius,wallMarginM:hw-dist};
+        }
+      }else if (cav) {
         return {
           kind: "excavated",
           id: cav.id,

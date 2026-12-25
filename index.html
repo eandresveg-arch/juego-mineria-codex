@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v7.0.0</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v7.1.0</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -177,14 +177,19 @@
       }
     }
   </script>
-</head>
+<style>
+#mini{position:fixed;z-index:17;padding:0;overflow:hidden;border-radius:50%;border:1px solid #91abc580;background:#091521e8;box-shadow:0 3px 12px #0006;touch-action:manipulation;cursor:pointer}
+#mini-plan{display:block;width:100%;height:100%}
+body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
+</style></head>
 <body>
+<button id="mini" hidden aria-label="Abrir mapa y flota" title="Abrir mapa y flota"><canvas id="mini-plan"></canvas></button>
   <div id="viewport"></div>
 
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v7.0.0</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v7.1.0</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -199,7 +204,7 @@
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v7.0.0</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v7.1.0</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -211,8 +216,9 @@
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v7.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v7.1.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-world">Mapa y flota</button>
+      <button class="btn" id="mini-toggle">Minimapa</button>
       <button class="btn" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
       <button class="btn" id="btn-surface-tp">Rajo / Sup.</button>
@@ -313,7 +319,8 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3>Operación Cerro Gris</h3><button class="btn" id="btn-close-world">Cerrar</button></div>
       <p style="color:var(--muted);font-size:13px">Selecciona un equipo o un sector. Los cambios rápidos de sector son traslados de simulación.</p>
       <div style="display:flex;flex-wrap:wrap;gap:7px" id="fleet-buttons"></div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><button class="btn active" id="map-surface">Superficie</button><button class="btn" id="map-ug">Subterránea</button><select class="btn" id="map-level"><option>N-50</option><option>N-100</option><option>N-150</option><option>N-200</option></select></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><button class="btn active" id="map-surface">Superficie</button><button class="btn" id="map-ug">Subterránea</button><select class="btn" id="map-level"><option>N0</option><option selected>N-50</option><option>N-100</option><option>N-150</option><option>N-200</option></select></div>
+      <div style="font-size:12px;color:#cedbea;margin:5px">Minimapa · Norte arriba · C carga · D descarga · + refugio · Celeste giro · P planta · T taller · B botadero · M molinos · F combustible · R rajo · N0 portal</div>
       <svg id="mine-map" viewBox="0 0 800 370" style="width:100%;max-height:40vh;background:#151b20;border:1px solid #45515a;border-radius:8px"></svg>
       <div id="sector-buttons" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0"></div>
       <div id="shift" style="margin:10px 0;color:#f4c466;font-size:14px"></div>
@@ -382,7 +389,8 @@
     import { BlockModel } from "./world/BlockModel.js";
     import { TerrainGenerator } from "./world/TerrainGenerator.js";
     import { UndergroundMineGenerator } from "./world/UndergroundMineGenerator.js";
-    import { buildMineVisuals } from "./world/MineVisuals.js";
+    import {installMiniMap,mapLevel} from "./ui/MiniMap.js";
+    import { buildMineVisuals,surfaceRoutes } from "./world/MineVisuals.js";
     import { ExcavationSystem } from "./world/ExcavationSystem.js";
     import { CollisionSystem } from "./world/CollisionSystem.js";
     import { SaveSystem } from "./core/SaveSystem.js";
@@ -440,7 +448,7 @@
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v7.0.0 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v7.1.0 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -953,9 +961,11 @@
       showNotice(d.name+" · Freno de estacionamiento activado.");
     }
     const worldModal=document.getElementById("modal-world");
+    const roads=surfaceRoutes(pitRoad);
+    const updateMiniMap=installMiniMap({mine:ugData,road:pitRoad,routes:roads,materials:materialSystem,sites:destinations,player:()=>walking||lhdUnit.physics.state});
     const drawMap=()=>{
       const svg=document.getElementById("mine-map"),level=document.getElementById("map-level").value;
-      const bounds=mapUnderground?[850,-1310,1985,-760]:[-2500,-2500,2500,2500];
+      const bounds=mapUnderground?level==="N0"?[425,-1300,1550,-480]:[850,-1310,1985,-760]:[-2500,-2500,2500,2500];
       const project=(x,z)=>[25+(x-bounds[0])/(bounds[2]-bounds[0])*750,20+(z-bounds[1])/(bounds[3]-bounds[1])*310];
       const line=(pts,color,w=3)=>'<polyline points="'+pts.map(p=>project(p.x,p.z).join(",")).join(" ")+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
       const spot=(p,label,color)=>{const [x,y]=project(p.x,p.z);return '<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="'+color+'"/><text x="'+(x+7)+'" y="'+(y-7)+'" fill="#e7e2d4" font-size="11">'+label+'</text>';};
@@ -966,6 +976,7 @@
         for(const r of ugData.refuges.filter(s=>s.levelId===level))content+=spot(r,r.id,"#6ee7a0");
         for(const b of ugData.maneuverBays.filter(s=>s.levelId===level))content+=spot(b,"GIRO "+b.code,"#5ac8cd");
       }else{
+        for(const r of roads)content+=line(r,"#879799",2);
         content+=line(pitRoad,"#d7a85e",5);
         for(const b of WORLD_CONFIG.infrastructure)content+=spot(b,b.id,"#9facae");
       }
@@ -973,7 +984,7 @@
       const onMap=p=>mapUnderground?p.levelId===level:p.levelId==="Superficie";
       for(const p of materialSystem.piles.values())if(onMap(p)&&p.remainingTonnes>.01)content+=spot(p,Math.ceil(p.remainingTonnes)+" t",p.isOre?"#ffbb48":"#aaaaaa");
       for(const z of materialSystem.dumpZones.values())if(onMap(z))content+=spot(z,z.expectedType==="mineral"?"Descarga":"Estéril","#64d583");
-      const p=walking||lhdUnit.physics.state;if(p.inUnderground===mapUnderground&&(!mapUnderground||p.levelId===level))content+=spot(p,"Tú","#5bd4ff");
+      const p=walking||lhdUnit.physics.state;if(p.inUnderground===mapUnderground&&(!mapUnderground||mapLevel(p)===level))content+=spot(p,"Tú","#5bd4ff");
       svg.innerHTML=content+'<text x="20" y="355" font-size="12" fill="#a6a9aa">'+(mapUnderground?level+" · Red de galerías":"5 × 5 km · Norte hacia arriba")+'</text>';
       document.getElementById("map-level").style.display=mapUnderground?"":"none";
       document.getElementById("fleet-buttons").innerHTML=[...equipMgr.units.values()].map(u=>'<button class="btn '+(u===lhdUnit?'accent':'')+'" data-unit="'+u.spec.id+'">'+u.spec.name+'</button>').join("");
@@ -985,7 +996,7 @@
       document.getElementById("shift").textContent="Turno "+plant.shift+" · "+(production.stats.accumulatedHauledTonnes-plant.startT).toFixed(1)+"/150 t · "+(plant.sold.cu-plant.startCu).toFixed(2)+"/0,75 t Cu vendido · Desgaste "+lhdUnit.hydraulics.degradation.wearPct.toFixed(1)+" % · Bitácoras "+plant.finds.length+"/4";
       document.getElementById("operation-help").textContent=lhdUnit.spec.truck?"Acerca la cola al acopio y mantén Cargar. También puedes estacionar con PARK y vaciar un balde junto a la tolva. En destino mantén Vaciar y baja la tolva antes de partir.":lhdUnit.spec.id==="bulldozer"?"Empuja o nivela acopios con la hoja. No transporta mineral en balde.":lhdUnit.spec.id==="excavadora_hidraulica"?"Excava, carga y descarga. Teclado J/K para torreta y U/O para brazo. En táctil, cambia el banco hidráulico desde el menú.":"Carga material fragmentado con CARGAR y deposita en zonas señalizadas. Consulta Producción para el balance de masa.";
     };
-    document.getElementById("btn-world").onclick=()=>{mapUnderground=(walking||lhdUnit.physics.state).inUnderground;if(mapUnderground&&/^N-/.test((walking||lhdUnit.physics.state).levelId))document.getElementById("map-level").value=(walking||lhdUnit.physics.state).levelId;drawMap();worldModal.classList.add("open");mobileUI.setPanelOpen(true);};
+    document.getElementById("btn-world").onclick=()=>{mapUnderground=(walking||lhdUnit.physics.state).inUnderground;if(mapUnderground)document.getElementById("map-level").value=mapLevel(walking||lhdUnit.physics.state);drawMap();worldModal.classList.add("open");mobileUI.setPanelOpen(true);};
     document.getElementById("btn-close-world").onclick=()=>{worldModal.classList.remove("open");mobileUI.setPanelOpen(false);};
     document.getElementById("map-surface").onclick=()=>{mapUnderground=false;drawMap();};
     document.getElementById("map-ug").onclick=()=>{mapUnderground=true;drawMap();};
@@ -1415,6 +1426,7 @@
       readController();
       stepSimulation(dt);
 
+      updateMiniMap(now);
       fpsFrames++;
       if (now - fpsLast >= 600) {
         const fpsLabel = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS`;
@@ -1427,7 +1439,7 @@
     }
 
     // Handle estructurado de inspección y captura para pruebas automatizadas en navegador real
-    if(["localhost","127.0.0.1"].includes(location.hostname))window.__MCG_DEBUG__ = {
+    if(["localhost","127.1.0.1"].includes(location.hostname))window.__MCG_DEBUG__ = {
       waitAllGlbs: () => allDeferredDone.then(() => glbLoadResults),
       getStatus: () => ({
         gpuDiag,

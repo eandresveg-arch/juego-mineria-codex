@@ -75,7 +75,7 @@ function surfaceScene(terrain,cfg,texture){
   pathStrip(root,road,25,roadMat,terrain);
   const berms=road.filter((_,i)=>i%2===0).map((p,i)=>{const k=i*2,prev=road[Math.max(0,k-1)],next=road[Math.min(road.length-1,k+1)],dx=next.x-prev.x,dz=next.z-prev.z,d=Math.hypot(dx,dz)||1;const x=p.x+dz/d*15,z=p.z-dx/d*15;return {x,z,y:terrain.sampleHeight(x,z),a:Math.atan2(dx,dz)};});
   batch(root,new THREE.BoxGeometry(1,1,1),mat(0x8d7159),berms,(d,p)=>{d.position.set(p.x,p.y+.65,p.z);d.scale.set(2.1,1.3,12);d.rotation.y=p.a;});
-  const routes=[[road[0],{x:140,z:410}],[{x:140,z:410},{x:620,z:520}],[{x:620,z:520},{x:1540,z:790}],[{x:480,z:-560},{x:140,z:410}],[{x:140,z:410},{x:-480,z:1420}],[{x:-480,z:1420},{x:-1620,z:860}],[{x:-480,z:1420},{x:-200,z:2260}]];
+  const routes=surfaceRoutes(road);
   routes.forEach(([a,b])=>pathStrip(root,route(a,b),18,roadMat,terrain));
   const metal=mat(0x65767c,{metalness:.5}),roof=mat(0x3d5760),concrete=mat(0x9d978a),dark=mat(0x1e292b),yellow=mat(0xd4a13e),water=mat(0x346775,{roughness:.25,metalness:.15});
   for(const b of cfg.infrastructure){
@@ -264,3 +264,5 @@ export function buildMineVisuals(scene,terrain,ug,geo,cfg,stream=false){
     }
   }};
 }
+
+export function surfaceRoutes(road){return [[road[0],{x:140,z:410}],[{x:140,z:410},{x:620,z:520}],[{x:620,z:520},{x:1540,z:790}],[{x:480,z:-560},{x:140,z:410}],[{x:140,z:410},{x:-480,z:1420}],[{x:-480,z:1420},{x:-1620,z:860}],[{x:-480,z:1420},{x:-200,z:2260}]];}

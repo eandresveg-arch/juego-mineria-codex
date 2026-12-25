@@ -256,6 +256,27 @@ export class UndergroundMineGenerator {
   }
 
   _addSegment(id, type, levelId, pts, width, height, fortType) {
+    // Keep survey tie-ins, the spiral, portal, training stations and working
+    // faces fixed. All consumers (rock, supports, collision, GPS) share the axis.
+    if(["exploration","transport","crosscut","production","alcove"].includes(type)){
+      const source=pts;
+      pts=[source[0]];
+      let phase=0;
+      for(const ch of id)phase=(phase*31+ch.charCodeAt(0))%997;
+      for(let k=1;k<source.length;k++){
+        const a=source[k-1],b=source[k],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
+        const count=Math.max(1,Math.ceil(L/9));
+        const amp=id.startsWith("avance_")?.37:Math.min(type==="alcove"?.44:1.65,L*.016);
+        for(let n=1;n<count;n++){
+          const f=n/count,t=f*L;
+          const wave=.77*Math.sin(t*.063+phase)+.26*Math.sin(t*.142+phase*.7)+.12*Math.cos(t*.21+phase);
+          const lock=type==="crosscut"?Math.min(1,Math.max(0,(Math.abs(a.z+dz*f-this.cfg.spiralCenter.z)-68)/15)):1;
+          const drift=lock*amp*wave*Math.sin(f*Math.PI)**2;
+          pts.push({x:a.x+dx*f+dz/L*drift,y:a.y+(b.y-a.y)*f,z:a.z+dz*f-dx/L*drift});
+        }
+        pts.push(b);
+      }
+    }
     let lengthM = 0;
     for (let i = 1; i < pts.length; i++) {
       lengthM += Math.hypot(

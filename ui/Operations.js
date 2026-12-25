@@ -16,6 +16,10 @@ export function mountOperations({ops,manager,plant,notify,go,close,focus,report,
    message("");close();notify(ops.face.levelId+" · "+ops.task[0]);draw();
  }
  $("dispatch").onclick=run;
+ $("op-mode").onclick=()=>{
+   ops.mode=({auto:"assisted",assisted:"manual",manual:"auto"})[ops.mode];
+   draw();
+ };
  $("op-level").onclick=()=>{
    if(ops.job.active)return message("Termina la tarea en curso para cambiar de nivel.");
    ops.index=(ops.index+1)%ops.faces.length;message("");draw();
@@ -46,16 +50,18 @@ export function mountOperations({ops,manager,plant,notify,go,close,focus,report,
    const left=ops.pile(j)?.remainingTonnes||0;
    const progress=j.phase===5?1-(left+(j.cargo?.tonnes||0))/Math.max(1,ops.pile(j)?.initialTonnes||1):Math.min(1,j.seconds/a[2]);
    $("op-rate").textContent="Acarreo ×"+ops.rate;
-   const suffix=ops.waiting?"Paso ocupado · despeja la vía":j.phase===5?(left+(j.cargo?.tonnes||0)).toFixed(1)+" t pendientes":Math.ceil(a[2]-j.seconds)+" s";
+   $("op-mode").textContent=({auto:"Automático",assisted:"Asistido",manual:"Manual"})[ops.mode];
+   const cue=j.active?ops.guidance(u):"";
+   const suffix=cue|| (ops.waiting?"Paso ocupado · despeja la vía":j.phase===5?(left+(j.cargo?.tonnes||0)).toFixed(1)+" t pendientes":Math.ceil(a[2]-j.seconds)+" s");
    $("op-level").textContent=ops.face.levelId+" ⇄";
    $("op-head").textContent=finished?"Contrato completado":(j.phase+1)+"/"+stages.length+" · "+a[0];
    $("op-done").textContent=j.rounds+"/5 avances · "+j.delivered.toFixed(1)+" t despachadas";
    $("op-progress").value=finished?1:(j.phase+progress)/stages.length;
    $("dispatch").disabled=finished||j.active;
    $("dispatch").textContent=finished?"Finalizado":j.active?suffix:"Despachar · "+manager.getUnit(a[1]).spec.name;
-   $("op-stats").textContent=ops.rank+"  ·  "+ops.completed+"/20 avances  ·  "+ops.repairs+" reparaciones  ·  "+money(p.balance)+" netos";
+   $("op-stats").textContent=ops.rank+"  ·  "+ops.completed+"/20 avances  ·  "+ops.repairs+" reparaciones  ·  "+ops.badges.length+"/3 especialidades · "+money(p.balance)+" netos";
    const dt=Math.max(1,ops.elapsed),fuel=fleet.reduce((n,q)=>n+(q.physics.state.fuelConsumedL||0),0);
-   $("op-metrics").textContent="Flota "+fleet.filter(q=>q.physics.state.engineOn).length+"/"+fleet.length+" en marcha · "+fuel.toFixed(1)+" L consumidos · "+report.stats.tonnesPerHour.toFixed(1)+" t/h manuales · "+ops.state.reduce((s,q)=>s+q.trips,0)+" viajes automáticos · "+(100*(1-ops.downtime/dt)).toFixed(1)+" % del turno sin falla de práctica · "+ops.finds.length+"/3 hallazgos";
+   $("op-metrics").textContent=ops.hauled.toFixed(1)+" t totales · "+ops.dispatched.toFixed(1)+" t contratadas · Flota "+fleet.filter(q=>q.physics.state.engineOn).length+"/"+fleet.length+" en marcha · "+fuel.toFixed(1)+" L consumidos · "+report.stats.tonnesPerHour.toFixed(1)+" t/h manuales · "+ops.state.reduce((s,q)=>s+q.trips,0)+" viajes automáticos · "+(100*(1-ops.downtime/dt)).toFixed(1)+" % del turno sin falla de práctica · "+ops.finds.length+"/3 hallazgos";
    $("op-case").textContent=ops.fault?"Caso activo · "+manager.getUnit(ops.fault.id).spec.name:"Sin falla de práctica · "+u.spec.name;
    for(const key in parts)$("op-"+key).textContent=parts[key]+" × "+ops.parts[key];
    $("op-units").textContent=fleet.map(q=>{

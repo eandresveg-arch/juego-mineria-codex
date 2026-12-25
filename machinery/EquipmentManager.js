@@ -1,3 +1,4 @@
+import {drive} from "./FleetContact.js";
 import { EQUIPMENT_CATALOG } from "./EquipmentRegistry.js";
 import { EquipmentPhysics } from "./EquipmentPhysics.js";
 import { HydraulicAnimationController } from "./HydraulicAnimationController.js";
@@ -104,7 +105,7 @@ export class EquipmentManager {
   update(dt, controls = {}) {
     for (const [id, u] of this.units.entries()) {
       const isActive = id === this.activeEquipmentId;
-      u.physics.step(dt, isActive ? controls : {});
+      if(isActive)drive(u,dt,controls,this.units.values());else u.physics.step(dt,{});
       if (isActive && controls.actuators) {
         for (const [aid, val] of Object.entries(controls.actuators)) {
           if (val) u.hydraulics.command(aid, val, dt);

@@ -29,7 +29,7 @@ for(const m of meshes){
 }
 let holes=0,extra=0;for(const val of edges.values()){if(val===1)holes++;if(val>2)extra++}
 console.log({faces,points:n,holes,extra,degenerate});
-let rays=0,misses=0,blocked=0;
+let distantHits=0,rays=0,misses=0,blocked=0;
 for(const s of ug.segments.filter(s=>['turnout','production','training','transport','alcove','crosscut','training_ramp'].includes(s.type))){
  for(const [i,a] of s.pts.entries()){
   const origin=new T.Vector3(a.x,a.y+2.2,a.z);
@@ -38,12 +38,14 @@ for(const s of ug.segments.filter(s=>['turnout','production','training','transpo
   for(let j=0;j<24;j++){
     const theta=j*Math.PI/12;
     const ray=new T.Raycaster(origin,new T.Vector3(Math.sin(theta),.32,Math.cos(theta)).normalize(),0,60);
-    rays++;if(!ray.intersectObjects(near,false).length)misses++;
+    rays++;if(!ray.intersectObjects(near,false).length){
+      // A sightline across a stope can exceed the 60 m local mesh query.
+      ray.far=90;if(ray.intersectObjects(meshes,false).length)distantHits++;else misses++;
+    }
   }
  }
 }
-console.log({rays,misses});assert.equal(holes,0);assert.equal(misses,0);assert.equal(degenerate,0);
-assert.equal(extra,0);
+console.log({rays,misses,distantHits});assert.equal(holes,0);assert.equal(extra,0);assert.equal(misses,0);assert.equal(degenerate,0);
 import {buildMineVisuals} from "./world/MineVisuals.js";
 import {TerrainGenerator} from "./world/TerrainGenerator.js";
 import {WORLD_CONFIG} from "./config/worldConfig.js";

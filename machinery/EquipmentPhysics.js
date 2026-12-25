@@ -217,8 +217,9 @@ export class EquipmentPhysics {
 
     // 2. Relación de masa real (vacío vs cargado)
     const massRatio = this.getTotalMassKg() / (p.massKg || 42000);
-    const accelEff = p.accelMs2 / massRatio;
-    const brakeEff = p.brakeDecelMs2 / (0.65 + 0.35 * massRatio);
+    const grip = s.wetRoad && !s.inUnderground ? .77 : 1;
+    const accelEff = p.accelMs2 * grip * (1-.004*(s.damagePct||0)) / massRatio;
+    const brakeEff = grip * p.brakeDecelMs2 / (0.65 + 0.35 * massRatio);
     const maxFwd = (p.maxSpeedFwdKmh / 3.6) * (1 - this.getPayloadRatio() * 0.14);
     const maxRev = (p.maxSpeedRevKmh / 3.6) * (1 - this.getPayloadRatio() * 0.12);
 

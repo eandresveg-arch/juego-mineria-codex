@@ -9,9 +9,10 @@ function transfer(a,b,limit){
 export class Plant {
   constructor(saved){
     Object.assign(this,{running:true,received:bin(),rom:bin(),crushed:bin(),ground:bin(),
-      hour:9,mode:1,crusher:true,mill:true,cells:true,recycled:0,concentrate:bin(),tailings:bin(),sold:bin(),cash:0,water:0,power:0,finds:[],fuelCost:0,maintenance:0,shift:1,startT:0,startCu:0},saved);
+      price:8000,income:0,hours:0,hour:9,mode:1,crusher:true,mill:true,cells:true,recycled:0,concentrate:bin(),tailings:bin(),sold:bin(),cash:0,water:0,power:0,finds:[],fuelCost:0,maintenance:0,shift:1,startT:0,startCu:0},saved);
   }
   step(dt,zones){
+    this.hours+=dt/3600;
     this.hour=(this.hour+dt/90)%24;
     // Automatic dispatch from underground transfer stations and pit to ROM.
     let t=0,cu=0;
@@ -36,13 +37,16 @@ export class Plant {
   }
   finishShift(total){
     if(total-this.startT<150||this.sold.cu-this.startCu<.75)return false;
-    this.startT=total;this.startCu=this.sold.cu;this.shift++;this.cash+=500;return true;
+    this.startT=total;this.startCu=this.sold.cu;this.shift++;this.cash+=500;
+    this.price=Math.round(8000+490*Math.sin(this.shift*1.13)+310*Math.cos(this.shift*.6));return true;
   }
   sell(){
-    this.cash+=this.concentrate.cu*8000;
+    const proceeds=this.concentrate.cu*this.price;
+    this.income+=proceeds;this.cash+=proceeds;
     transfer(this.concentrate,this.sold,Infinity);
   }
-  get balance(){return this.cash-this.power*.12-this.water*.8-this.fuelCost-this.maintenance}
+  get opex(){return this.power*.12+this.water*.8+this.fuelCost+this.maintenance}
+  get balance(){return this.cash-this.opex}
   get inventory(){return [this.rom,this.crushed,this.ground,this.concentrate,this.tailings,this.sold]}
   error(key){return this.received[key]-this.inventory.reduce((a,b)=>a+b[key],0)}
 }

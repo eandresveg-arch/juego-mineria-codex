@@ -119,7 +119,9 @@ export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
       const gy=F[j+S]+F[j+1+S]+F[j+S+Z]+F[j+1+S+Z]-F[j]-F[j+1]-F[j+Z]-F[j+1+Z];
       const gz=F[j+Z]+F[j+1+Z]+F[j+S+Z]+F[j+1+S+Z]-F[j]-F[j+1]-F[j+S]-F[j+1+S];
       const l=Math.sqrt(gx*gx+gy*gy+gz*gz)||1,nx=gx/l,ny=gy/l,nz=gz/l;
-      const unlined=mat===0?.53:1;
+      // Variable fallout follows dipping rock bands. Only displace away from the drivable gauge.
+      const band=.5+.5*Math.sin(wx*.09+wz*.128+wy*.443+.84*Math.sin(wz*.16-wx*.074));
+      const unlined=mat===0?.38+band*.34:.74+band*band*.86;
       const gain=unlined*clamp(1-ny*1.55,0,1)*clamp((Math.hypot(wx-480,wz+560)-5)/8,0,1);
       const rough=gain?gain*overbreak(wx,wy,wz):0;
       let u=nx,v=ny,w=nz;
@@ -159,8 +161,10 @@ export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
             const i=id*3,X=verts[i],W=verts[i+1],D=verts[i+2];
             fade.push(borders[id]);lookup[key]=pos.length/3;pos.push(X,W,D);normals.push(norm[i],norm[i+1],norm[i+2]);
             uv.push((projection===0?D:X)/2.8,(projection===1?D:W)/2.8);
-            const tint=.88+.09*Math.sin(X*.176+D*.143+W*.32)+.055*Math.cos(W*2.4+D*.24)-.18*Math.max(0,-norm[i+1]);
-            colors.push(tint,tint*.97,tint*.93);
+            const tint=.85+.09*Math.sin(X*.176+D*.143+W*.32)+.055*Math.cos(W*2.4+D*.24)-.18*Math.max(0,-norm[i+1]);
+            // Distinct strata by elevation. Fade cool alteration into deep iron staining.
+            const deep=clamp((-W-65)/125,0,1),wet=clamp(.6+.46*Math.sin(X*.17+D*.12+W*.021),0,1);
+            colors.push(tint*(.89+deep*.24),tint*(.98-.095*deep),tint*(1.05-deep*.3-.06*wet));
           }
           quad.push(lookup[key]);
         }
@@ -173,7 +177,7 @@ export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
     for(const [key,array,k] of [['position',pos,3],['normal',normals,3],['uv',uv,2],['color',colors,3],['cgFade',fade,1]])g.setAttribute(key,new T.Float32BufferAttribute(array,k));
     const all=[];indices.forEach((arr,i)=>{if(arr.length){g.addGroup(all.length,arr.length,i);for(const n of arr)all.push(n)}});
     g.setIndex(all);g.computeBoundingSphere();
-    const mesh=new T.Mesh(g,mats);mesh.name="UG/"+tile.key;mesh.userData.key=tile.key;result.push(mesh);
+    const mesh=new T.Mesh(g,mats);mesh.receiveShadow=true;mesh.castShadow=true;mesh.name="UG/"+tile.key;mesh.userData.key=tile.key;result.push(mesh);
   }
   return result;
 }

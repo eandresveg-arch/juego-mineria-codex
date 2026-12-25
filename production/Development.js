@@ -23,6 +23,8 @@ export class Development{
  restore(saved){
    this.state=this.faces.map((_,i)=>({...initial(),...saved?.state?.[i]}));
    this.index=saved?.index||0;
+   this.mode=["manual","assisted","auto"].includes(saved?.mode)?saved.mode:"auto";
+   this.badges=saved?.badges||["relay","filter","seal"].slice(0,Math.min(3,saved?.repairs||0));
    this.bonus=saved?.bonus||0;
    this.expenses=saved?.expenses||0;
    this.elapsed=saved?.elapsed||0;
@@ -35,8 +37,8 @@ export class Development{
    this.syncCargo();
  }
  save(){
-   const {index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate}=this;
-   return structuredClone({index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate});
+   const {index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate,mode,badges}=this;
+   return structuredClone({index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate,mode,badges});
  }
  syncCargo(){
    const b=this.production.transit={tonnes:0,cuTonnes:0};
@@ -46,7 +48,28 @@ export class Development{
  get job(){return this.state[this.index]}
  get task(){return stages[this.job.phase]}
  get completed(){return this.state.reduce((sum,r)=>sum+r.rounds,0)}
- get rank(){return ["Operador","Especialista","Jefe de turno","Supervisor","Administrador"][Math.min(4,Math.floor((this.completed*2+this.repairs+this.finds.length)/4))]}
+ get dispatched(){return this.state.reduce((t,j)=>t+j.delivered,0)}
+ get hauled(){return this.production.stats.accumulatedHauledTonnes+this.dispatched}
+ get rank(){
+   const n=this.completed;
+   if(n>=16&&this.hauled>=5000&&this.badges.length===3)return "Administrador";
+   if(n>=10&&this.hauled>=2500&&this.badges.length>=2)return "Supervisor";
+   if(n>=5&&this.hauled>=1000&&this.badges.length>=1)return "Jefe de turno";
+   return n>=1?"Especialista":"Operador";
+ }
+ get control(){
+   if(![1,4,6,7].includes(this.job.phase)||this.mode==="auto")return null;
+   const k=Math.min(3,Math.floor(this.job.seconds*4/this.task[2]));
+   const left=[.08,.26,.18,.04][k];
+   const right=(this.job.phase===1?[.26,.08,.20,.05]:[-.15,.17,-.08,.04])[k];
+   return {k,left,right};
+ }
+ guidance(unit){
+   const t=this.control;if(!t)return "";
+   const a=unit.hydraulics.actuators;
+   const cue=(q,v)=>Math.abs(q-v)<.055?"✓":q>v?"▲":"▼";
+   return (t.k+1)+"/4 · "+(this.job.phase===1?"Izq.":"Brazo")+" "+cue(t.left,a.boom?.value||0)+(this.mode==="manual"?" · "+(this.job.phase===1?"Der.":"Giro")+" "+cue(t.right,a.bucket?.value||0):"");
+ }
  get target(){
    const {phase,rounds}=this.job,f=this.face;
    return {...f,z:f.z+([2,3,5].includes(phase)?76:phase===0?7:11)-([2,3,5].includes(phase)?0:4.4*rounds),yaw:0};
@@ -72,6 +95,12 @@ export class Development{
    this.waiting=false;
    if(!j.active)return;
    if(![3,5].includes(j.phase)&&(!unit||this.check(unit))){j.active=false;events.notify("Trabajo pausado · vuelve a despachar");return}
+   const ctl=this.control;
+   if(ctl){
+     const a=unit.hydraulics.actuators;
+     if(this.mode==="assisted")unit.hydraulics.setTarget("bucket",ctl.right);
+     if(Math.abs(a.boom.value-ctl.left)>=.055||Math.abs(a.bucket.value-ctl.right)>=.055)return;
+   }
    j.seconds+=dt;
    if(j.phase===5){
      const pile=this.pile(j);
@@ -102,7 +131,7 @@ export class Development{
        if(pile.remainingTonnes>0)return;
      }
    }else{
-     if([1,4,6,7].includes(j.phase)){
+     if(!ctl&&[1,4,6,7].includes(j.phase)){
        const t=j.seconds/this.task[2],h=unit.hydraulics;
        h.setTarget("boom",.14-.14*Math.cos(4*Math.PI*t));
        h.setTarget("bucket",j.phase===1?.14+.14*Math.cos(4*Math.PI*t):.22*Math.sin(4*Math.PI*t));
@@ -133,6 +162,8 @@ export class Development{
    if(s.engineOn||!s.parkingBrake||Math.abs(s.speedMs)>.05)return "Apaga el motor y aplica PARK";
    if(key!==this.fault.key)return "La lectura no coincide con esa pieza";
    if(!this.parts[key])return "Compra un repuesto";
-   this.parts[key]--;this.fault=null;this.repairs++;this.bonus+=180;return "Falla resuelta · US$ 180";
+   this.parts[key]--;this.fault=null;this.repairs++;
+   if(this.badges.includes(key))return "Práctica completada · especialidad ya acreditada";
+   this.badges.push(key);this.bonus+=180;return "Especialidad acreditada · US$ 180";
  }
 }

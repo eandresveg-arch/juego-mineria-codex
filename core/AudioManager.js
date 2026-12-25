@@ -28,8 +28,8 @@ export function getAudioMix(state = {}, hydraulics = {}, actuators = {}, bucket 
   const payload = clamp01((Number(state.payloadKg) || 0) / 14000);
   const underground = !!state.inUnderground;
   return {
-    diesel_idle: { gain: engine ? .64 * idleMix * exteriorGain : 0, rate: .94 + rev * .30 },
-    diesel_work: { gain: engine ? (.59 + .08 * payload) * workMix * exteriorGain : 0, rate: .80 + rev * .31 },
+    diesel_idle: { gain: engine ? .64 * idleMix * exteriorGain : 0, rate: (.94 + rev * .30)*(state.enginePitch||1) },
+    diesel_work: { gain: engine ? (.59 + .08 * payload) * workMix * exteriorGain : 0, rate: (.80 + rev * .31)*(state.enginePitch||1) },
     hydraulic: { gain: engine ? .34 * clamp01(demand) * (.65 + .35 * pressure) * exteriorGain : 0, rate: .90 + pressure * .18 },
     reverse: { gain: engine && !!state.reverseAlarmActive ? .35 * exteriorGain : 0, rate: 1 },
     ventilation: { gain: underground ? .15 : 0, rate: 1 },

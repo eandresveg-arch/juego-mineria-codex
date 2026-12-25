@@ -17,6 +17,7 @@ export class MassBalanceAndProduction {
     this.currentCycleOrigin = null;
 
     this.stats = {
+      fleetSeconds:0,loadedTkm:0,
       cycleCount: 0,
       accumulatedHauledTonnes: 0,
       accumulatedHauledCuTonnes: 0,
@@ -45,10 +46,13 @@ export class MassBalanceAndProduction {
       this.currentCycleTimeS += dt;
     }
     if (unit) {
-      const opHours = Math.max(1 / 3600, (unit.physics.state.operatingTimeS + unit.physics.state.idleTimeS) / 3600);
+      const s=unit.physics.state;
+      this.stats.fleetSeconds+=dt;
+      const opHours=Math.max(1,this.stats.fleetSeconds)/3600;
+      if(this.lastUnit===unit)this.stats.loadedTkm+=Math.max(0,s.distanceTraveledM-this.lastDistance)*(s.payloadKg||0)/1e6;
+      this.lastUnit=unit;this.lastDistance=s.distanceTraveledM;
       this.stats.tonnesPerHour = Number((this.stats.accumulatedHauledTonnes / opHours).toFixed(1));
-      const distKm = unit.physics.state.distanceTraveledM / 1000;
-      this.stats.productivityTkmH = Number(((this.stats.accumulatedHauledTonnes * Math.max(0.01, distKm)) / opHours).toFixed(2));
+      this.stats.productivityTkmH=Number((this.stats.loadedTkm/opHours).toFixed(2));
     }
   }
 
@@ -152,7 +156,8 @@ export class MassBalanceAndProduction {
     this.cycleActive = Boolean(data.cycleActive);
     this.currentCycleTimeS = Number(data.currentCycleTimeS || 0);
     this.currentCycleOrigin = data.currentCycleOrigin || null;
-    if (data.stats) Object.assign(this.stats, data.stats);
+    this.lastUnit=null;
+    if (data.stats) Object.assign(this.stats,{fleetSeconds:data.stats.totalCycleTimeS||0,loadedTkm:0},data.stats);
     if (Array.isArray(data.history)) {
       this.history = data.history.map(h => ({ ...h }));
     }

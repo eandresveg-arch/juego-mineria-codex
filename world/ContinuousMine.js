@@ -83,6 +83,16 @@ function relax(A,B){
     B[j]=q+clamp((avg-q)*.78,-.084,.24);
   }
 }
+// World-space blast profile. Recess the rock outside the designed gauge.
+// The same field and gradient are evaluated at both copies of a seam.
+export function overbreak(x,y,z){
+  const a=x*.326+z*.191+y*.48,b=z*.483-x*.223-y*.29;
+  const fold=Math.sin(a)+.75*Math.sin(b)+.42*Math.cos(.71*x+.43*z+.92*y);
+  const joint=Math.abs(Math.sin(1.68*y+.53*x-.8*z+.48*Math.sin(b)));
+  const split=Math.abs(Math.cos(1.32*x+1.88*z-.94*y+fold*.33));
+  const chip=Math.sin(x*2.45-y*2.13+z*.85)*Math.cos(z*2.64+x*.88+y*1.42);
+  return .105+.29*clamp(.48+fold*.42,0,1)+.192*(1-joint)+.143*(1-split)+.112*chip;
+}
 export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
   const F=new Float32Array(size),B=new Float32Array(size),M=new Uint8Array(size),ids=new Int32Array(size);
   const mats=[surfaces.shotcrete,surfaces.floor,surfaces.mesh,surfaces.ore,surfaces.rock],result=[];
@@ -109,7 +119,19 @@ export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
       const gy=F[j+S]+F[j+1+S]+F[j+S+Z]+F[j+1+S+Z]-F[j]-F[j+1]-F[j+Z]-F[j+1+Z];
       const gz=F[j+Z]+F[j+1+Z]+F[j+S+Z]+F[j+1+S+Z]-F[j]-F[j+1]-F[j+S]-F[j+1+S];
       const l=Math.sqrt(gx*gx+gy*gy+gz*gz)||1,nx=gx/l,ny=gy/l,nz=gz/l;
-      const rough=(mat===0?.035:.095)*(1-Math.max(0,ny))*(Math.sin(wx*1.53+wy*.87)*Math.sin(wz*2.12-wy)+.5*Math.sin(wx*3.5+wz*1.44+wy*2));
+      const unlined=mat===0?.53:1;
+      const gain=unlined*clamp(1-ny*1.55,0,1)*clamp((Math.hypot(wx-480,wz+560)-5)/8,0,1);
+      const rough=gain?gain*overbreak(wx,wy,wz):0;
+      let u=nx,v=ny,w=nz;
+      if(gain){
+        const eps=.075;
+        const dx=(overbreak(wx+eps,wy,wz)*gain-rough)/eps;
+        const dy=(overbreak(wx,wy+eps,wz)*gain-rough)/eps;
+        const dz=(overbreak(wx,wy,wz+eps)*gain-rough)/eps;
+        const dot=dx*nx+dy*ny+dz*nz;
+        u+=dx-nx*dot;v+=dy-ny*dot;w+=dz-nz*dot;
+        const inv=1/Math.hypot(u,v,w);u*=inv;v*=inv;w*=inv;
+      }
       // Sample neighboring solid/void cells, also beyond the tile boundary.
       // A shared stone band softens the transition between different linings.
       let mixed=false;
@@ -121,7 +143,7 @@ export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
         if(mixed)break;
       }
       borders.push(mixed?0:clamp((Math.abs(ny-.69)-.18)*7,0,1));
-      ids[j]=types.length;verts.push(wx+nx*rough,wy+ny*rough,wz+nz*rough);norm.push(nx,ny,nz);types.push(mat);
+      ids[j]=types.length;verts.push(wx-nx*rough,wy-ny*rough,wz-nz*rough);norm.push(u,v,w);types.push(mat);
       if(x<pad||y<pad||z<pad)continue;
       for(const [stride,u,v] of axes){
         if((F[j+stride]>0)===inside)continue;
@@ -137,7 +159,7 @@ export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
             const i=id*3,X=verts[i],W=verts[i+1],D=verts[i+2];
             fade.push(borders[id]);lookup[key]=pos.length/3;pos.push(X,W,D);normals.push(norm[i],norm[i+1],norm[i+2]);
             uv.push((projection===0?D:X)/2.8,(projection===1?D:W)/2.8);
-            const tint=.84+.055*Math.sin(X*.76+D*.48+W*.32)+.045*Math.cos(W*2.4+D*.24);
+            const tint=.88+.09*Math.sin(X*.176+D*.143+W*.32)+.055*Math.cos(W*2.4+D*.24)-.18*Math.max(0,-norm[i+1]);
             colors.push(tint,tint*.97,tint*.93);
           }
           quad.push(lookup[key]);

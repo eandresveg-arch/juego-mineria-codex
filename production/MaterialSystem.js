@@ -163,7 +163,7 @@ export class MaterialSystem {
       id,
       sourceId: cavity.id,
       label: `Fragmentado ${cavity.id} (${cavity.lithology})`,
-      levelId: cavity.y < -20 ? `N-${Math.round(Math.abs(cavity.y) / 50) * 50}` : "Superficie",
+      levelId: cavity.levelId || (cavity.y < -20 ? `N-${Math.round(Math.abs(cavity.y) / 50) * 50}` : "Superficie"),
       x: cavity.x,
       y: cavity.y - Math.min(1.5, cavity.radius * 0.35),
       z: cavity.z,
@@ -180,7 +180,7 @@ export class MaterialSystem {
       isSeeded: false,
     };
     this.piles.set(id, pile);
-    this.excavatedTonnes = Number((this.excavatedTonnes + tonnes).toFixed(4));
+    this.excavatedTonnes = (this.excavatedTonnes + tonnes);
     this.excavatedCuTonnes += (tonnes * cuPct) / 100;
     return pile;
   }
@@ -220,7 +220,7 @@ export class MaterialSystem {
     if (!p || p.remainingTonnes <= 0 || requestedTonnes <= 0) return null;
 
     const takenTonnes = Math.min(p.remainingTonnes, requestedTonnes);
-    p.remainingTonnes = Math.max(0, Number((p.remainingTonnes - takenTonnes).toFixed(4)));
+    p.remainingTonnes = Math.max(0, (p.remainingTonnes - takenTonnes));
     p.remainingVolumeM3 = Number(((p.remainingTonnes / p.density) * p.swellFactor).toFixed(3));
 
     const takenVolumeM3 = (takenTonnes / p.density) * p.swellFactor;
@@ -252,15 +252,15 @@ export class MaterialSystem {
     const prevT = z.totalTonnes;
     const newT = prevT + t;
 
-    z.totalTonnes = Number(newT.toFixed(4));
+    z.totalTonnes = newT;
     z.cuTonnes += cuT;
     if(payloadChunk.cuPct>=ORE_CUTOFF_CU_PCT)z.oreCu=(z.oreCu||0)+cuT;
     z.weightedCuPct = newT > 0 ? Number(((z.cuTonnes / newT) * 100).toFixed(3)) : 0;
 
     if (payloadChunk.cuPct >= ORE_CUTOFF_CU_PCT) {
-      z.oreTonnes = Number((z.oreTonnes + t).toFixed(4));
+      z.oreTonnes = (z.oreTonnes + t);
     } else {
-      z.wasteTonnes = Number((z.wasteTonnes + t).toFixed(4));
+      z.wasteTonnes = (z.wasteTonnes + t);
     }
 
     const mo = payloadChunk.secondaryMinerals?.moPpm || 0;
@@ -269,7 +269,7 @@ export class MaterialSystem {
     z.auPpmWeighted = newT > 0 ? Number(((z.auPpmWeighted * prevT + au * t) / newT).toFixed(3)) : 0;
 
     const lith = payloadChunk.lithology || "Mixto";
-    z.lithologyBreakdown[lith] = Number(((z.lithologyBreakdown[lith] || 0) + t).toFixed(3));
+    z.lithologyBreakdown[lith] = (z.lithologyBreakdown[lith] || 0) + t;
     z.transfersCount += 1;
     return z;
   }

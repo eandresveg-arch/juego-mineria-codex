@@ -90,7 +90,7 @@ export class LoadingAndDumpingSystem {
     if (wantsLoad && !actions.dumpActive && nearPile) {
       const remCapT = Math.max(0, this.config.maxCapacityTonnes - this.bucket.tonnes);
       const remCapV = Math.max(0, this.config.maxVolumeM3 - this.bucket.volumeM3);
-      if (remCapT > 0.01 && remCapV > 0.01 && nearPile.pile.remainingTonnes > 0.001) {
+      if (remCapT > 1e-8 && remCapV > 1e-8 && nearPile.pile.remainingTonnes > 0.001) {
         const reqT = Math.min(remCapT, remCapV*nearPile.pile.density/nearPile.pile.swellFactor, this.config.loadRateTps * dt);
         const extracted = this.material.extractFromPile(nearPile.pile.id, reqT);
         if (extracted && extracted.tonnes > 0) {
@@ -113,7 +113,7 @@ export class LoadingAndDumpingSystem {
         this.bucket.statusMessage="Destino incompatible · requiere "+nearDump.zone.expectedType;
         return this.bucket;
       }
-      const dumpT = Math.min(this.bucket.tonnes, this.config.dumpRateTps * dt);
+      const dumpT = this.bucket.tonnes<=this.config.dumpRateTps*dt+.001?this.bucket.tonnes:this.config.dumpRateTps*dt;
       const chunk = this._removeChunkFromBucket(dumpT);
       if (chunk && chunk.tonnes > 0) {
         this.material.depositToDumpZone(nearDump.zone.id, chunk);
@@ -122,18 +122,16 @@ export class LoadingAndDumpingSystem {
 
         this._activeDumpAccTonnes += chunk.tonnes;
         this._activeDumpCuTonnes += (chunk.tonnes * chunk.cuPct) / 100;
-        this._activeDumpZoneId = nearDump.zone.id;
+        this._activeDumpZoneId = this._activeDumpZoneId && this._activeDumpZoneId!==nearDump.zone.id ? "Varios destinos" : nearDump.zone.id;
         this._activeDumpOrigin = chunk.originPileId || "Desconocido";
         this._activeDumpLithology = chunk.lithology;
 
         // Si terminó de vaciar el balde, cerrar registro del ciclo de descarga
-        if (this.bucket.tonnes <= 0.005) {
+        if (this.bucket.tonnes <= 1e-10) {
           this._flushDumpEvent(unit);
         }
       }
-    } else if (this._activeDumpAccTonnes > 0.05 && (!wantsDump || !nearDump)) {
-      // Cerrar descarga parcial cuando el operador deja de descargar
-      this._flushDumpEvent(unit);
+
     }
 
     if (!this.bucket.isLoading && !this.bucket.isDumping) {
@@ -156,8 +154,8 @@ export class LoadingAndDumpingSystem {
   _addChunkToBucket(chunk, levelId) {
     const prevT = this.bucket.tonnes;
     const newT = prevT + chunk.tonnes;
-    this.bucket.tonnes = Number(newT.toFixed(4));
-    this.bucket.volumeM3 = Number((this.bucket.volumeM3 + chunk.volumeM3).toFixed(4));
+    this.bucket.tonnes = newT;
+    this.bucket.volumeM3 = (this.bucket.volumeM3 + chunk.volumeM3);
     this.bucket.cuTonnes += (chunk.tonnes * chunk.cuPct) / 100;
     this.bucket.cuPct = newT > 0 ? Number(((this.bucket.cuTonnes / newT) * 100).toFixed(3)) : 0;
 
@@ -190,11 +188,11 @@ export class LoadingAndDumpingSystem {
       originPileId: this.bucket.originPileId,
     };
 
-    this.bucket.tonnes = Math.max(0, Number((this.bucket.tonnes - t).toFixed(4)));
-    this.bucket.volumeM3 = Math.max(0, Number((this.bucket.volumeM3 - removedVol).toFixed(4)));
+    this.bucket.tonnes = Math.max(0, (this.bucket.tonnes - t));
+    this.bucket.volumeM3 = Math.max(0, (this.bucket.volumeM3 - removedVol));
     this.bucket.cuTonnes = Math.max(0, this.bucket.cuTonnes - removedCuT);
 
-    if (this.bucket.tonnes <= 0.001) {
+    if (this.bucket.tonnes <= 1e-10) {
       this.bucket.tonnes = 0;
       this.bucket.volumeM3 = 0;
       this.bucket.cuTonnes = 0;
@@ -211,7 +209,7 @@ export class LoadingAndDumpingSystem {
   }
 
   _flushDumpEvent(unit) {
-    if (this._activeDumpAccTonnes <= 0.001) return;
+    if (this._activeDumpAccTonnes <= 0.001 || this.bucket.tonnes>.001) return;
     const avgCu = (this._activeDumpCuTonnes / this._activeDumpAccTonnes) * 100;
     if (this.production) {
       this.production.recordCompletedDump({

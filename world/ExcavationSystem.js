@@ -18,11 +18,11 @@ export class ExcavationSystem {
     this.onExcavate = cb;
   }
 
-  excavateVolume(x, y, z, radius = 4.2) {
+  excavateVolume(x, y, z, radius = 4.2, levelId=null) {
     // Evitar excavar exactamente sobre un bloque ya extraído para no duplicar masa
     const blk = this.blockModel ? this.blockModel.getBlock(x, y, z) : null;
-    if (!blk || blk.extracted || !Number.isFinite(radius) || radius<=0 || radius>10 ||
-        y>=this.terrain.sampleHeight(x,z) || this.cavities.some(c=>Math.hypot(x-c.x,y-c.y,z-c.z)<c.radius+radius)) {
+    if (!blk || (blk.extracted&&!levelId) || !Number.isFinite(radius) || radius<=0 || radius>10 ||
+        y>=this.terrain.sampleHeight(x,z) || this.cavities.some(c=>Math.hypot(x-c.x,y-c.y,z-c.z)<(levelId&&c.underground?Math.max(c.radius,radius)*.9:c.radius+radius))) {
       return null;
     }
 
@@ -30,6 +30,7 @@ export class ExcavationSystem {
     const density = blk ? blk.density : 2.7;
     // Integrate only solid rock using a regular midpoint grid near surfaces and existing workings.
     let solid=0,total=0;
+    const prev=this.cavities.filter(c=>Math.hypot(x-c.x,y-c.y,z-c.z)<c.radius+radius);
     const n=16,step=2*radius/n;
     for(let i=0;i<n;i++)for(let k=0;k<n;k++){
       const dx=(i+.5)*step-radius,dz=(k+.5)*step-radius;
@@ -39,6 +40,8 @@ export class ExcavationSystem {
         if(dx*dx+dy*dy+dz*dz>radius*radius)continue;
         total++;
         if(y+dy<top && y+dy<=0 && y+dy>-1000 && Math.max(Math.abs(x+dx),Math.abs(z+dz))<2500 &&
+           (!levelId||dy>=-1.8)&&!prev.some(c=>(!c.underground||y+dy>=c.y-1.8)&&
+             (x+dx-c.x)**2+(y+dy-c.y)**2+(z+dz-c.z)**2<c.radius**2)&&
            !this.isVoid?.(x+dx,y+dy,z+dz))solid++;
       }
     }
@@ -54,7 +57,7 @@ export class ExcavationSystem {
     }
 
     const cavity = {
-      id,
+      id,underground:Boolean(levelId),levelId:levelId||"Superficie",
       x: Number(x.toFixed(2)),
       y: Number(y.toFixed(2)),
       z: Number(z.toFixed(2)),
@@ -81,11 +84,12 @@ export class ExcavationSystem {
   }
 
   isInsideExcavatedVolume(x, y, z) {
+    let closest=null,margin=-Infinity;
     for (const c of this.cavities) {
       const dist = Math.hypot(x - c.x, y - c.y, z - c.z);
-      if (dist <= c.radius - 0.35) return c;
+      if (dist <= c.radius - 0.35&&c.radius-dist>margin){closest=c;margin=c.radius-dist;}
     }
-    return null;
+    return closest;
   }
 
   exportState() {

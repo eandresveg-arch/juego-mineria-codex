@@ -39,6 +39,7 @@ export class HydraulicAnimationController {
 
     // Arquitectura de degradación y fallas mecánicas futuras
     this.degradation = {
+      filterPct:0,
       wearPct: 0,             // 0..100%
       internalLeakRate: 0.0,  // 0..0.45 (pérdida de caudal por fuga interna)
       efficiencyFactor: 1.0,  // 1.0 = óptimo, disminuye con desgaste/temperatura
@@ -76,7 +77,7 @@ export class HydraulicAnimationController {
    * @param {number} steerRateRadS Velocidad angular de articulación central (rad/s)
    */
   update(dt, engineOn, rpmNormalized = 0.25, payloadRatio = 0, steerRateRadS = 0) {
-    const leakPenalty = Math.max(0.45, 1.0 - this.degradation.internalLeakRate);
+    const leakPenalty = Math.max(0.38,1-this.degradation.internalLeakRate-.004*(this.degradation.filterPct||0));
     const wearPenalty = Math.max(0.65, 1.0 - this.degradation.wearPct * 0.003);
     const eff = leakPenalty * wearPenalty;
     this.degradation.efficiencyFactor = Number(eff.toFixed(3));
@@ -145,7 +146,7 @@ export class HydraulicAnimationController {
       this.hydraulics.energyKwh = Number((this.hydraulics.energyKwh + (powerKw * dt) / 3600).toFixed(4));
 
       // Temperatura virtual del aceite (°C)
-      const targetTemp = 52 + this.hydraulics.loadFactor * 30 + (1 - eff) * 18;
+      const targetTemp = 52 + .14*(this.degradation.filterPct||0) + this.hydraulics.loadFactor * 30 + (1 - eff) * 18;
       const nextTemp = this.hydraulics.oilTempC + (targetTemp - this.hydraulics.oilTempC) * Math.min(1, dt * 0.18);
       this.hydraulics.oilTempC = Number(nextTemp.toFixed(1));
 

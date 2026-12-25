@@ -94,7 +94,7 @@ export class EquipmentManager {
     if(s.inUnderground){
       for(let i=0;i<=4;i+=.5){
         const x=tx-Math.sin(s.yaw)*i,z=tz-Math.cos(s.yaw)*i;
-        if(!this.excavation.isVoid?.(x,ty,z))return this.excavation.excavateVolume(x,ty,z,4.2);
+        if(!this.excavation.isVoid?.(x,ty,z))return this.excavation.excavateVolume(x,ty,z,4.2,s.levelId||"Subterránea");
       }
       return null;
     }

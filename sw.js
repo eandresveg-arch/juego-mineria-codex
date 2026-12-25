@@ -1,4 +1,4 @@
-const APP_VERSION = "7.1.0";
+const APP_VERSION = "8.0.0";
 const CACHE_NAME = `minera-cerro-gris-v${APP_VERSION}`;
 const CACHE_PREFIX = "minera-cerro-gris-";
 

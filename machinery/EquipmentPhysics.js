@@ -303,7 +303,10 @@ export class EquipmentPhysics {
       const surfY = this.collision.terrain.sampleHeight(nx, nz);
       const nearPortal = Math.hypot(nx - 480, nz + 560) < 28;
       const envProbe = this.collision.findNearestUndergroundEnvelope(nx, s.y + 1.4, nz);
-      const inUG = s.inUnderground || (nearPortal && this.spec.audited.undergroundCompatible) || (envProbe && s.y < surfY - 2.5 && envProbe.horizDist<9 && this.spec.audited.undergroundCompatible);
+      const portal=nearPortal?this.collision.portalPosition(nx,nz):null;
+      const inUG=portal&&envProbe?.id==="rampa_acceso"
+        ?portal.along>=0&&this.spec.audited.undergroundCompatible&&(s.inUnderground||portal.side<envProbe.rawHalfWidth)
+        :s.inUnderground||(envProbe&&s.y<surfY-2.5&&envProbe.horizDist<9&&this.spec.audited.undergroundCompatible);
 
       if (inUG && envProbe && envProbe.horizDist <= Math.max(9,envProbe.rawHalfWidth+1.0)) {
         const evalRes = this._evaluateUndergroundClearance(nx, s.y, nz, s.yaw, s.steerAngleRad);
@@ -359,7 +362,7 @@ export class EquipmentPhysics {
           s.x = rx;
           s.y = env.floorY;
           s.z = rz;
-          s.inUnderground = env.floorY < surfY - 1.5;
+          s.inUnderground = env.id==="rampa_acceso" || env.floorY < surfY - 1.5;
           s.laborId = env.id;
           s.levelId = env.levelId || "Subterránea";
 
@@ -394,7 +397,7 @@ export class EquipmentPhysics {
           const dx=Math.abs(x-b.x),dz=Math.abs(z-b.z),sn=Math.abs(Math.sin(yaw)),cs=Math.abs(Math.cos(yaw));
           return Math.min(b.w/2+cs*width+sn*length-dx,b.d/2+sn*width+cs*length-dz);
         };
-        const hit=this.collision.infra?.some(b=>b.w&&b.d&&b.type!=="dump"&&overlap(sx,sz,s.yaw,b)>Math.max(0,overlap(s.x,s.z,prevYaw,b)));
+        const hit=(portal&&portal.along>=0&&portal.side<4.1&&!this.spec.audited.undergroundCompatible)||this.collision.infra?.some(b=>b.w&&b.d&&b.type!=="dump"&&overlap(sx,sz,s.yaw,b)>Math.max(0,overlap(s.x,s.z,prevYaw,b)));
         const travel=Math.hypot(sx-s.x,sz-s.z);
         const steep=travel>.00001&&Math.abs(gy-this.collision.terrain.sampleHeight(s.x,s.z))>travel*.49;
         if(hit||steep){

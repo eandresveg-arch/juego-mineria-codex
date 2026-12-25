@@ -133,7 +133,7 @@ export function createTunnelMaterials(size=512){
 // World-space projections share scale and phase across all tile boundaries.
 // The material clones used on props keep their own local UVs.
 export function finishRock(material,base){
-  material.customProgramCacheKey=()=>"cerro-gris-rock-7";
+  material.customProgramCacheKey=()=>"cerro-gris-rock-8";
   material.onBeforeCompile=shader=>{
     shader.uniforms.cgBase={value:base};
     const varyings="varying float cgMix; varying vec3 cgPos; varying vec3 cgN;\n";
@@ -150,7 +150,17 @@ export function finishRock(material,base){
       vec3 cgStone=texture2D(cgBase,cgPos.zy).rgb*cgWeights.x+
                    texture2D(cgBase,cgPos.xz).rgb*cgWeights.y+
                    texture2D(cgBase,cgPos.xy).rgb*cgWeights.z;
-      diffuseColor.rgb*=mix(cgStone,cgColor,smoothstep(0.,1.,cgMix));
+      // Two intersecting joint sets, dark fractures and local oxidation.
+      vec3 wp=cgPos*2.8;
+      float warp=sin(dot(wp,vec3(.31,.49,-.28)))+.21*sin(dot(wp,vec3(2.1,1.4,1.8)));
+      float beds=dot(wp,vec3(.53,1.68,-.8))+.44*warp;
+      float cracks=min(abs(sin(beds)),abs(cos(dot(wp,vec3(1.32,-.94,1.88))+.37*warp)));
+      float aa=max(fwidth(cracks),.007);
+      float fracture=(1.-smoothstep(.008,.038+aa,cracks))*(1.-smoothstep(.08,.45,aa));
+      float oxide=smoothstep(.47,1.,sin(beds*.31+warp)*cos(wp.z*.17+wp.x*.22));
+      vec3 strata=mix(vec3(1.),vec3(1.28,.81,.59),oxide)*(1.+.15*sin(2.*beds)-.55*fracture);
+      float rockFade=1.-smoothstep(.38,.76,cgN.y);
+      diffuseColor.rgb*=mix(cgStone,cgColor,smoothstep(0.,1.,cgMix))*mix(vec3(1.),strata,rockFade);
     `).replace("#include <normal_fragment_maps>",`
       vec2 cgX=texture2D(normalMap,cgPos.zy).xy*2.-1.;
       vec2 cgY=texture2D(normalMap,cgPos.xz).xy*2.-1.;

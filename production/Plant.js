@@ -9,9 +9,10 @@ function transfer(a,b,limit){
 export class Plant {
   constructor(saved){
     Object.assign(this,{running:true,received:bin(),rom:bin(),crushed:bin(),ground:bin(),
-      concentrate:bin(),tailings:bin(),sold:bin(),cash:0,water:0,power:0,finds:[],fuelCost:0,maintenance:0,shift:1,startT:0,startCu:0},saved);
+      hour:9,mode:1,crusher:true,mill:true,cells:true,recycled:0,concentrate:bin(),tailings:bin(),sold:bin(),cash:0,water:0,power:0,finds:[],fuelCost:0,maintenance:0,shift:1,startT:0,startCu:0},saved);
   }
   step(dt,zones){
+    this.hour=(this.hour+dt/90)%24;
     // Automatic dispatch from underground transfer stations and pit to ROM.
     let t=0,cu=0;
     for(const z of zones.values())if(z.expectedType==='mineral'){
@@ -23,13 +24,15 @@ export class Plant {
     }
     if(!this.running)return;
     const feed=bin();
-    transfer(this.ground,feed,dt*.6);
-    const metal=feed.cu*.88,product=Math.min(feed.t,metal/.25);
+    const rate=[.72,1,1.22][this.mode];
+    if(this.cells)transfer(this.ground,feed,dt*.6*rate);
+    const metal=feed.cu*[.92,.88,.82][this.mode],product=Math.min(feed.t,metal/.25);
     this.concentrate.t+=product;this.concentrate.cu+=metal;
     this.tailings.t+=feed.t-product;this.tailings.cu+=feed.cu-metal;
-    this.water+=feed.t*.52;this.power+=feed.t*19;
-    transfer(this.crushed,this.ground,dt*.7);
-    transfer(this.rom,this.crushed,dt*.85);
+    this.recycled+=feed.t*.28;
+    this.water+=feed.t*.52;this.power+=feed.t*[22,19,17][this.mode];
+    if(this.mill)transfer(this.crushed,this.ground,Math.max(0,Math.min(dt*.7*rate,120-this.ground.t)));
+    if(this.crusher)transfer(this.rom,this.crushed,Math.max(0,Math.min(dt*.85*rate,180-this.crushed.t)));
   }
   finishShift(total){
     if(total-this.startT<150||this.sold.cu-this.startCu<.75)return false;

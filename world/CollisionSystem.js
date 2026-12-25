@@ -32,6 +32,11 @@ export class CollisionSystem {
     this.refugeDoorsOpen.set(refugeId, Boolean(open));
   }
 
+  portalPosition(x,z){
+    const {a,b}=this._edges[0],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+    return {along:((x-a.x)*dx+(z-a.z)*dz)/len,side:Math.abs((x-a.x)*dz-(z-a.z)*dx)/len};
+  }
+
   findNearestUndergroundEnvelope(x, y, z) {
     let best=null,bestScore=Infinity,bestVert=Infinity,bestInside=false;
     const local=this._edgeGrid.get(Math.floor(x/this._cell)+","+Math.floor(z/this._cell));
@@ -48,6 +53,7 @@ export class CollisionSystem {
       // collision buffer beyond the visibly excavated face.
       if(first)margin=Math.min(margin,u*len);
       if(last)margin=Math.min(margin,(1-u)*len);
+      if(seg.id==="rampa_acceso"&&a===this._edges[0].a&&u<0&&u*len>-18)margin=hw-Math.abs((x-a.x)*dz-(z-a.z)*dx)/len;
       const containing=margin>=-.035&&vert<3.5;
       const score=containing?(vert*3.8+horizDist*.12-margin*.84):horizDist+vert*.85+Math.max(0,-margin)*.7;
       // When two passages intersect, prefer a containing void over a narrow
@@ -123,7 +129,10 @@ export class CollisionSystem {
   resolvePlayerStep(pos, nextPos, isUndergroundMode = false) {
     const surfaceY = this.terrain.sampleHeight(nextPos.x, nextPos.z);
     const env = this.findNearestUndergroundEnvelope(nextPos.x, nextPos.y, nextPos.z);
-    const inUG = isUndergroundMode || (env && env.horizDist <= env.halfWidth + 2.2 && nextPos.y < surfaceY - 2.0);
+    const portal=this.portalPosition(nextPos.x,nextPos.z);
+    const inUG=env?.id==="rampa_acceso"&&portal.along<16
+      ?portal.along>=0&&(isUndergroundMode||portal.side<env.halfWidth)
+      :isUndergroundMode||(env&&env.horizDist<=env.halfWidth+2.2&&nextPos.y<surfaceY-2);
 
     if (inUG && env) {
       let rx = nextPos.x;

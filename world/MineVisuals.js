@@ -65,11 +65,25 @@ function batch(parent,geometry,material,items,configure){
 }
 function surfaceScene(terrain,cfg,texture){
   const root=new THREE.Group(),terrainMat=mat(0xffffff,{vertexColors:true,...texture,normalScale:new THREE.Vector2(.65,.65)});
+  const patches=[];
   for(let z=-2500;z<2500;z+=250)for(let x=-2500;x<2500;x+=250){
     const pit=terrain.pitCoordinates(x+125,z+125).nd,nearPortal=Math.hypot(x+125-480,z+125+560)<320;
     const n=pit<1.38?50:nearPortal?50:10;
-    root.add(new THREE.Mesh(terrainPatch(terrain,x,z,250,n),terrainMat));
+    const mesh=new THREE.Mesh(terrainPatch(terrain,x,z,250,n),terrainMat);
+    root.add(mesh);patches.push({x,z,n,mesh});
   }
+  root.refreshCuts=cuts=>{
+    const old=terrain.benchCuts||[];
+    terrain.benchCuts=cuts.filter(c=>!c.underground&&terrain.pitCoordinates(c.x,c.z).nd<1);
+    for(const {mesh,x,z,n} of patches){
+      const touches=c=>Math.abs(c.x-x-125)<125+c.radius*1.8&&Math.abs(c.z-z-125)<125+c.radius*1.8;
+      const active=terrain.benchCuts.some(touches);
+      if(!active&&!old.some(touches))continue;
+      const before=mesh.geometry;
+      mesh.geometry=terrainPatch(terrain,x,z,250,n);
+      before.dispose();
+    }
+  };
   const roadMat=mat(0x8c8170,{map:texture.map,side:THREE.DoubleSide,roughness:1});
   const road=terrain.getPitRoadPoints();
   pathStrip(root,road,25,roadMat,terrain);
@@ -166,8 +180,16 @@ function undergroundScene(ug,geo,surfaces,stream){
       const p=data.samples[i],a=data.samples[i-1],b=data.samples[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
       const rx=dz/len,rz=-dx/len,yaw=Math.atan2(dx,dz),pitch=Math.atan2(b.y-a.y,len);
       for(const side of [-1,1]){
-        const off=side*(s.width*.5-.22-hash(i,side+7)*.19),x=p.x+rx*off,z=p.z+rz*off;
-        if(!inside(x,p.y+.1,z,s.id)&&hash(i,side+Math.round(p.x))>.25)stones.push({x,y:p.y,z,yaw,scale:.056+.14*hash(i,side+8),r:hash(i,side+2)});
+        const off=side*(s.width*.5-.13-hash(i,side+7)*.15),x=p.x+rx*off,z=p.z+rz*off;
+        if(!inside(x,p.y+.1,z,s.id)&&hash(i,side+Math.round(p.x))>.25){
+          const seed=Math.floor(p.x*9+p.z*13+side);
+          const count=1+Math.floor(5*hash(seed,i));
+          for(let k=0;k<count;k++){
+            const drift=(hash(seed,k+3)-.5)*2.6;
+            const scale=(k?.04:.09)+(k?.12:.21)*hash(seed,k+7);
+            stones.push({x:x+dx/len*drift,y:p.y+drift*Math.sin(pitch),z:z+dz/len*drift,yaw,scale,r:hash(seed,k+19)});
+          }
+        }
       }
       const wet=geo.sample(p.x,p.y,p.z).moisture;
       if(hash(i,Math.round(p.z))>.88-Math.min(.14,wet*.30)){
@@ -179,6 +201,15 @@ function undergroundScene(ug,geo,surfaces,stream){
     const wetPatches=batch(root,puddleGeo,puddleMat,puddles,(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.order="YXZ";d.rotation.set(-p.pitch,p.yaw,0);d.scale.set(p.scale,1,p.scale*1.9);});
     if(rubble)details.push(rubble);if(wetPatches)details.push(wetPatches);
     batch(root,arc,steel,valid(intact),(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.y=p.yaw;d.scale.set(p.width/5,p.height/5,1);});
+    const arches=valid(intact);
+    const supports=arches.flatMap(p=>[-1,1].map(sign=>({...p,offset:sign*2.28*p.width/5})));
+    batch(root,new THREE.BoxGeometry(.16,1,.16),steel,supports,(d,p)=>{
+      const h=3.15*p.height/5;
+      d.position.set(p.x+Math.cos(p.yaw)*p.offset,p.y+h*.5,p.z-Math.sin(p.yaw)*p.offset);
+      d.scale.y=h;d.rotation.y=p.yaw;
+    });
+    const rods=[...valid(sv.bolts),...valid(sv.lights)];
+    batch(root,new THREE.BoxGeometry(.038,1.55,.038),steel,rods,(d,p)=>{d.position.set(p.x,p.y+.59,p.z)});
     batch(root,new THREE.BoxGeometry(.18,.06,.18),steel,valid(sv.bolts),(d,p)=>{d.position.set(p.x,p.y-.12,p.z);});
     const fixtures=valid(sv.lights);lights.push(...fixtures);
     batch(root,new THREE.BoxGeometry(.42,.12,.85),glow,fixtures,(d,p)=>{d.position.set(p.x,p.y-.2,p.z);});
@@ -265,4 +296,4 @@ export function buildMineVisuals(scene,terrain,ug,geo,cfg,stream=false){
   }};
 }
 
-export function surfaceRoutes(road){return [[road[0],{x:140,z:410}],[{x:140,z:410},{x:620,z:520}],[{x:620,z:520},{x:1540,z:790}],[{x:480,z:-560},{x:140,z:410}],[{x:140,z:410},{x:-480,z:1420}],[{x:-480,z:1420},{x:-1620,z:860}],[{x:-480,z:1420},{x:-200,z:2260}]];}
+export function surfaceRoutes(road){return [[road[0],{x:140,z:410}],[{x:140,z:410},{x:620,z:520}],[{x:620,z:520},{x:1540,z:790}],[{x:480,z:-560},{x:140,z:410}],[{x:140,z:410},{x:-480,z:1420}],[{x:-480,z:1505},{x:-640,z:1505}],[{x:-640,z:1505},{x:-1620,z:910}],[{x:-1620,z:910},{x:-1620,z:860}],[{x:-480,z:1420},{x:-200,z:2260}]];}

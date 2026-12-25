@@ -6,9 +6,10 @@ export function mapLevel(p){
   return depth?"N-"+depth*50:"N0";
 }
 
-export function installMiniMap({mine,road,routes,materials,sites,player}){
+export function installMiniMap({mine,road,routes,materials,sites,player,target=()=>null}){
   const $=id=>document.getElementById(id);
   const btn=$("mini"),canvas=$("mini-plan"),ctx=canvas.getContext("2d"),toggle=$("mini-toggle");
+  let guide,path=[],refresh=0,dest;
   let enabled=true,last=-Infinity,size=0,nextLayout=0;
   try{enabled=localStorage.getItem("cg.mini")!=="off"}catch{}
   function sync(){
@@ -86,6 +87,13 @@ export function installMiniMap({mine,road,routes,materials,sites,player}){
       line(road,"#e1ad61",4);
       for(const d of sites)if(!d.ug)mark(d,"#d5e2ef",({portal:"N0",plant:"P",workshop:"T",dump:"B",mills:"M",fuel:"F"})[d.id]||"R");
     }
+    const goal=target();
+    if(goal&&ug){
+      guide??=galleryGuide(mine);
+      if(goal!==dest||now>=refresh){dest=goal;path=guide(p,goal);refresh=now+500}
+      if(path.length)line(path,"#f9e661",3,true);
+      if(Math.abs(p.y-goal.y)<15)mark(goal,"#fff49a","◎");
+    }
     for(const q of materials.piles.values())if(q.levelId===level&&q.remainingTonnes>.01)mark(q,"#ffc063","C");
     for(const q of materials.dumpZones.values())if(q.levelId===level)mark(q,"#79e7a6","D");
     ctx.save();ctx.translate(80,80);ctx.rotate(-p.yaw);
@@ -95,5 +103,58 @@ export function installMiniMap({mine,road,routes,materials,sites,player}){
     for(const [label,y] of [["N",19],[ug?level:"SUP",150]]){
       ctx.strokeStyle="#091320";ctx.lineWidth=4;ctx.strokeText(label,80,y);ctx.fillText(label,80,y);
     }
+  };
+}
+
+// Build a centreline graph once. Links need both horizontal and vertical proximity,
+// so a route cannot jump from one turn of the spiral to a different elevation.
+export function galleryGuide(mine){
+  const nodes=[],grid=new Map(),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+  for(const seg of mine.segments){
+    if(seg.type==="raise")continue;
+    let last;
+    for(let i=1;i<seg.pts.length;i++){
+      const a=seg.pts[i-1],b=seg.pts[i],n=Math.max(1,Math.ceil(dist(a,b)/3));
+      for(let j=i===1?0:1;j<=n;j++){
+        const p={x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n,z:a.z+(b.z-a.z)*j/n,links:[],seg};
+        const link=q=>{p.links.push(q);q.links.push(p)};
+        if(last)link(last);
+        const x=Math.floor(p.x/5),z=Math.floor(p.z/5);
+        for(let u=x-1;u<=x+1;u++)for(let v=z-1;v<=z+1;v++)
+          for(const q of grid.get(u+","+v)||[])
+            if(q.seg!==seg&&Math.abs(p.y-q.y)<1.5&&dist(p,q)<4.5)link(q);
+        const k=x+","+z;if(!grid.has(k))grid.set(k,[]);
+        grid.get(k).push(p);nodes.push(p);last=p;
+      }
+    }
+  }
+  function nearest(p){
+    let min=Infinity,near;
+    for(const q of nodes){
+      const d=(q.x-p.x)**2+(q.z-p.z)**2+4*(q.y-p.y)**2;
+      if(d<min){min=d;near=q}
+    }
+    return near;
+  }
+  let end;
+  return (p,target)=>{
+    const a=nearest(p),b=nearest(target);
+    if(!a||!b)return [];
+    if(end!==b){
+      end=b;
+      for(const n of nodes){n.cost=Infinity;n.next=null}
+      b.cost=0;
+      const queue=[b];
+      for(let i=0;i<queue.length;i++){
+        const u=queue[i];
+        for(const v of u.links){
+          const cost=u.cost+dist(u,v);
+          if(cost+.0001<v.cost){v.cost=cost;v.next=u;queue.push(v)}
+        }
+      }
+    }
+    if(!Number.isFinite(a.cost))return [];
+    const path=[p];for(let n=a;n;n=n.next)path.push(n);
+    path.push(target);return path;
   };
 }

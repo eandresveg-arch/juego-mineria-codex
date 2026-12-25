@@ -78,6 +78,23 @@ export class TerrainGenerator {
       h=h*(1-blend)+(-Math.max(0,along)*.045)*blend;
     }
 
+    // Calzada de acarreo entre la explanada del taller y la descarga oeste.
+    if(x< -590&&x> -1670&&z>860&&z<1555){
+      const t=Math.min(1,Math.max(0,((x+640)*-980+(z-1505)*-595)/(980**2+595**2)));
+      const dist=Math.hypot(x+640+980*t,z-1505+595*t);
+      const k=Math.min(1,Math.max(0,(48-dist)/30));
+      h+=(-35+38*Math.min(1,t/.95)-h)*k*k*(3-2*k);
+    }
+    if(x< -1560&&x> -1680&&z>800&&z<970){
+      const d=Math.hypot(x+1620,z-Math.max(860,Math.min(910,z)));
+      const k=Math.min(1,Math.max(0,(52-d)/30));
+      h+=(3-h)*k*k*(3-2*k);
+    }
+    // Smooth playable bench cuts. The volume ledger remains in ExcavationSystem.
+    for(const c of this.benchCuts||[]){
+      const d2=((x-c.x)**2+(z-c.z)**2)/(c.radius*1.8)**2;
+      if(d2<1)h-=Math.min(2,c.radius*.42)*(1-d2)**2;
+    }
     return h;
   }
 

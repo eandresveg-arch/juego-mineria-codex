@@ -93,8 +93,9 @@ export class MassBalanceAndProduction {
    */
   getMassBalance() {
     const mat = this.material.getTotals();
-    const inBucketT = this.loading.bucket.tonnes;
-    const inBucketCuT = this.loading.bucket.cuTonnes;
+    const buckets = this.loadingSystems ? [...this.loadingSystems.values()].map(l=>l.bucket) : [this.loading.bucket];
+    const inBucketT = buckets.reduce((sum,b)=>sum+b.tonnes,0);
+    const inBucketCuT = buckets.reduce((sum,b)=>sum+b.cuTonnes,0);
 
     const totalInputTonnes = mat.initialSeededTonnes + mat.excavatedTonnes;
     const totalAccountedTonnes = mat.availableTonnes + inBucketT + mat.dumpedTonnes;

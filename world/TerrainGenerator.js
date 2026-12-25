@@ -53,25 +53,61 @@ export class TerrainGenerator {
       h = h * Math.max(0, dTail - 0.78) * 3.5 + target * (1 - Math.max(0, dTail - 0.78) * 3.5);
     }
 
-    // Rajo Abierto Asimétrico Cerro Gris (-820, -480)
-    const dx = x - this.pit.centerX;
-    const dz = z - this.pit.centerZ;
-    // Deformación asimétrica (NO es un cráter circular perfecto)
-    const angle = Math.atan2(dz, dx);
-    const warp = 1.0 + 0.14 * Math.sin(angle * 2 + 0.6) + 0.08 * Math.cos(angle * 3 - 0.4);
-    const nd = Math.hypot(dx / ((this.pit.lengthX * 0.5) * warp), dz / ((this.pit.widthZ * 0.5) * warp));
-    if (nd < 1.0) {
-      const totalDepth = this.pit.maxDepthM;
-      const benchH = this.pit.benchHeightM;
-      const rawDrop = Math.pow(1 - nd, 1.08) * totalDepth;
-      const benchDrop = Math.floor(rawDrop / benchH) * benchH;
-      const frac = (rawDrop % benchH) / benchH;
-      const terracedDrop = benchDrop + (frac > 0.68 ? ((frac - 0.68) / 0.32) * benchH : 0);
-      const pitY = this.pit.rimOffsetY - terracedDrop;
-      h = Math.min(h, pitY);
+    // Rajo: bancos de 15 m, fondo plano y rampa de acarreo continua.
+    const {angle, nd, radius} = this.pitCoordinates(x,z);
+    if (nd < 1.06) {
+      const depth = this.pit.maxDepthM, bench = this.pit.benchHeightM;
+      const drop = Math.min(depth, Math.max(0,(1-nd)/0.82*depth));
+      const frac = (drop % bench)/bench;
+      let pitY = this.pit.rimOffsetY - Math.floor(drop/bench)*bench - Math.max(0,(frac-.58)/.42)*bench;
+      const road = this.pitRoadAt(angle,nd,radius);
+      if (road && road.distance < 22) {
+        const blend = Math.min(1, Math.max(0,(22-road.distance)/8));
+        pitY = pitY*(1-blend)+road.y*blend;
+      }
+      const feather = Math.max(0,Math.min(1,(1.06-nd)/.06));
+      h = h*(1-feather)+pitY*feather;
+    }
+
+    // Trinchera del portal: mantener el acceso libre de terreno superficial.
+    const portal = WORLD_CONFIG.underground.portal;
+    const px=x-portal.x, pz=z-portal.z;
+    const along=(px*0.70-pz*0.71), lateral=Math.abs(px*0.71+pz*0.70);
+    if(along>-23 && along<16 && lateral<9){
+      const blend=Math.min(1,(9-lateral)/3);
+      h=h*(1-blend)+(-Math.max(0,along)*.045)*blend;
     }
 
     return h;
+  }
+
+  pitCoordinates(x,z) {
+    const dx=x-this.pit.centerX,dz=z-this.pit.centerZ;
+    const angle=Math.atan2(dz,dx), warp=1+.14*Math.sin(angle*2+.6)+.08*Math.cos(angle*3-.4);
+    const radius=warp/Math.hypot(Math.cos(angle)/(this.pit.lengthX*.5),Math.sin(angle)/(this.pit.widthZ*.5));
+    return {angle,nd:Math.hypot(dx,dz)/radius,radius};
+  }
+
+  pitRoadAt(angle,nd,radius) {
+    let best=null;
+    // Una vuelta y media, pendiente suave y ancho útil de 28 m.
+    for(let k=-1;k<=2;k++){
+      const t=(angle+Math.PI*2*k)/(Math.PI*3);
+      if(t<-.00001||t>1.00001) continue;
+      const center=1-.82*t;
+      const d=Math.abs(nd-center)*radius;
+      if(!best||d<best.distance) best={distance:d,y:this.pit.rimOffsetY-this.pit.maxDepthM*(t-.41*t*t)/.59,t};
+    }
+    return best;
+  }
+
+  getPitRoadPoints(count=360) {
+    return Array.from({length:count+1},(_,i)=>{
+      const t=i/count,a=t*Math.PI*3;
+      const {radius}=this.pitCoordinates(this.pit.centerX+Math.cos(a),this.pit.centerZ+Math.sin(a));
+      const r=radius*(1-.82*t);
+      return {x:this.pit.centerX+r*Math.cos(a),z:this.pit.centerZ+r*Math.sin(a),y:this.pit.rimOffsetY-this.pit.maxDepthM*(t-.41*t*t)/.59};
+    });
   }
 
   _blendFlatPad(currentH, x, z, cx, cz, hw, hd, targetY, feather) {

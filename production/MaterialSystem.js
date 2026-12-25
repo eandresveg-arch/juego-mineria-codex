@@ -99,6 +99,18 @@ export class MaterialSystem {
     }
   }
 
+  seedPile(id,pos,tonnes,cuPct,levelId) {
+    if(this.piles.has(id))return this.piles.get(id);
+    const pile={id,sourceId:"SEED_"+id,label:id.replaceAll("_"," "),levelId,x:pos.x,y:pos.y,z:pos.z,density:2.75,swellFactor:1.35,initialTonnes:tonnes,remainingTonnes:tonnes,remainingVolumeM3:tonnes/2.75*1.35,lithology:"Andesita",cuPct,secondaryMinerals:{moPpm:150,auPpm:.15},state:"fragmentado",isOre:cuPct>=ORE_CUTOFF_CU_PCT,isSeeded:true};
+    this.piles.set(id,pile);this.initialSeededTonnes+=tonnes;this.initialSeededCuTonnes+=tonnes*cuPct/100;return pile;
+  }
+
+  addDumpZone(id,name,pos,levelId,radiusM=8,expectedType="mineral"){
+    if(this.dumpZones.has(id))return this.dumpZones.get(id);
+    const zone={id,name,kind:"transfer_point",expectedType,levelId,x:pos.x,y:pos.y,z:pos.z,radiusM,totalTonnes:0,oreTonnes:0,wasteTonnes:0,cuTonnes:0,weightedCuPct:0,moPpmWeighted:0,auPpmWeighted:0,lithologyBreakdown:{},transfersCount:0};
+    this.dumpZones.set(id,zone);return zone;
+  }
+
   seedTrainingMuckPile(trainingSector) {
     const pos = trainingSector.muckPilePos;
     const id = "ACOPIO_ENTRENAMIENTO_N50";

@@ -73,6 +73,14 @@ export class UndergroundMineGenerator {
     let refugeIdx = 1;
 
     levelConfigs.forEach((lv, lIdx) => {
+      const t = (-lv.y-30)/totalDrop;
+      const k=Math.min(steps-1,Math.floor(t*steps)), f=t*steps-k;
+      const a=spiralPts[k],b=spiralPts[k+1];
+      const joint={x:a.x+(b.x-a.x)*f,y:lv.y,z:a.z+(b.z-a.z)*f};
+      // Drive from the spiral towards its interior, then east to the main drift.
+      const radial=Math.atan2(joint.z-cz,joint.x-cx);
+      const connector=[joint,{x:cx+Math.cos(radial)*(R-30),y:lv.y,z:cz+Math.sin(radial)*(R-30)},{x:cx+R,y:lv.y,z:cz}];
+      this._addSegment(`enlace_${lv.id}`,"ramp",lv.id,connector,6.2,5.2,"shotcrete");
       const basePts = [
         { x: cx + R, y: lv.y, z: cz },
         { x: cx + R + 180, y: lv.y, z: cz },
@@ -132,11 +140,13 @@ export class UndergroundMineGenerator {
 
       const alcoveTypes = ["estacionamiento", "electrica", "bombeo", "ventilacion", "mantenimiento"];
       alcoveTypes.forEach((t, aIdx) => {
-        const ax = x0 + 60 + aIdx * 85;
+        const ax = x0 + 20 + aIdx * (x1-x0-40)/4;
         const az = z1 + 26;
+        this._addSegment(`estocada_${lv.id}_${t}`,"alcove",lv.id,[{x:ax,y:lv.y,z:z1},{x:ax,y:lv.y,z:az+5}],5.8,5.1,"shotcrete");
         this.alcoves.push({ id: `EST_${lv.id}_${t}`, type: t, levelId: lv.id, x: ax, y: lv.y, z: az });
       });
 
+      this._addSegment(`estocada_refugio_${lv.id}`,"alcove",lv.id,[{x:x0+45,y:lv.y,z:z0},{x:x0+45,y:lv.y,z:z0-34}],6.1,5.0,"shotcrete");
       this.refuges.push({
         id: `REF-${String(refugeIdx).padStart(2, "0")}`,
         code: `R-${refugeIdx}`,
@@ -152,8 +162,6 @@ export class UndergroundMineGenerator {
     // Galería recta + curva amplia + intersección reconstruida (6.4 m) + rampa corta + estocada
     const trY = -50;
     const trPts = [
-      { x: cx + R + 10,  y: trY, z: cz },
-      { x: cx + R + 50,  y: trY, z: cz },
       { x: cx + R + 82,  y: trY, z: cz },
       { x: cx + R + 105, y: trY, z: cz - 14 },
       { x: cx + R + 118, y: trY, z: cz - 38 },

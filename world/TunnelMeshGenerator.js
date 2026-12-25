@@ -90,7 +90,7 @@ export class TunnelMeshGenerator {
         const wz = p.z + rz * prof.x + uz * localY;
 
         positions.push(wx, wy, wz);
-        uvs.push(i * stepLen * 0.25, u * 2.0);
+        uvs.push(i * stepLen * 0.38, u * 4.0);
 
         const col = this._computeVertexColor(geoSample, segment.fortType, prof.y, p);
         colors.push(col[0], col[1], col[2]);
@@ -167,7 +167,7 @@ export class TunnelMeshGenerator {
     const isShotcrete = fortType === "shotcrete";
 
     // Keep floor smooth enough for vehicles/player; sidewalls & crown get genuine rock jaggedness
-    const amp = isFloor ? 0.05 : (isShotcrete ? 0.14 : 0.34);
+    const amp = isFloor ? 0.05 : (isShotcrete ? 0.24 : 0.44);
     // Outward-biased displacement so the 4.2m × 4.3m clearance envelope is strictly preserved
     const disp = Math.max(-0.18, (n1 * 0.7 + n2 * 0.3) * amp + (isFloor ? 0 : 0.12));
 

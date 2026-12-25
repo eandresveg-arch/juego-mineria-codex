@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v4.1.4 (Offline + Estabilizado)</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v5.0.0</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -164,6 +164,8 @@
       #machinery-hud { grid-template-columns: repeat(4, 1fr); padding: 6px 8px; gap: 4px; }
       .hud-val { font-size: 11.5px; }
     }
+    body.walking #machinery-hud,body.walking .touch-actuators,body.walking [data-act="park"],body.walking [data-act="gear"]{display:none!important}
+    body.walking #walk-position{display:block!important}body.walking #touch-right{justify-content:flex-end}
   </style>
   <link rel="stylesheet" href="./ui/mobile.css" />
   <!-- 100% Dependencias Locales (Zero CDN externos) -->
@@ -182,7 +184,7 @@
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1.4</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v5.0.0</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -196,7 +198,7 @@
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v4.1.4</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v5.0.0</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -208,13 +210,16 @@
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1.4</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
-      <button class="btn accent" id="btn-training-tp">Sector N-50</button>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v5.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <button class="btn accent" id="btn-world">Mapa y flota</button>
+      <button class="btn" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
       <button class="btn" id="btn-surface-tp">Rajo / Sup.</button>
       <button class="btn" id="btn-cam">Cám: exterior</button>
       <button class="btn" id="btn-diag">Gálibo / GPU</button>
       <button class="btn" id="btn-hud-toggle">Instrumentos</button>
+      <button class="btn" id="btn-walk">Explorar a pie</button>
+      <button class="btn" id="btn-hyd-bank" style="display:none">Hidráulica: pluma / cucharón</button>
     </div>
     <div class="bar-group">
       <button class="btn" id="btn-excavate">Excavar Frente (X)</button>
@@ -235,7 +240,7 @@
   <div id="glb-warning-banner"></div>
 
   <div id="context-banner">
-    <b>Ciclo Productivo LHD V18 (N-50):</b>
+    <b id="active-machine-label">Scooptram LHD V18:</b>
     <span id="ctx-msg">Enciende motor (I), suelta freno (P), avanza al Acopio N-50 (MK-4), carga (E) y descarga en Transferencia (F).</span>
   </div>
 
@@ -272,6 +277,7 @@
     <div class="hud-cell hud-actions"><div class="hud-lbl">Acciones Rápidas</div><div class="hud-val" style="font-size:10.5px;color:var(--amber)">I:Motor P:Park E:Cargar F:Desc.</div></div>
   </div>
 
+  <div id="walk-position" style="display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#10191eeb;color:#f3e7d0;border:1px solid #6b685c;border-radius:8px;padding:8px 12px;z-index:32;font-size:13px"></div>
   <!-- Multitouch: left thumb steers; right thumb operates pedals and hydraulics. -->
   <div id="touch-layer">
     <div class="touch-cluster" id="touch-left">
@@ -300,6 +306,18 @@
   </div>
 
   <!-- Modal Panel de Producción -->
+  <div class="modal-backdrop" id="modal-world">
+    <div class="modal-card" style="max-width:860px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3>Operación Cerro Gris</h3><button class="btn" id="btn-close-world">Cerrar</button></div>
+      <p style="color:var(--muted);font-size:13px">Selecciona un equipo o un sector. Los cambios rápidos de sector son traslados de simulación.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:7px" id="fleet-buttons"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><button class="btn active" id="map-surface">Superficie</button><button class="btn" id="map-ug">Subterránea</button><select class="btn" id="map-level"><option>N-50</option><option>N-100</option><option>N-150</option><option>N-200</option></select></div>
+      <svg id="mine-map" viewBox="0 0 800 370" style="width:100%;max-height:40vh;background:#151b20;border:1px solid #45515a;border-radius:8px"></svg>
+      <div id="sector-buttons" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0"></div>
+      <div id="production-goals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin:10px 0"></div>
+      <p id="operation-help" style="font-size:13px;color:#dbc58d"></p>
+    </div>
+  </div>
   <div class="modal-backdrop" id="modal-prod">
     <div class="modal-card">
       <div class="modal-head">
@@ -346,8 +364,7 @@
     import { BlockModel } from "./world/BlockModel.js";
     import { TerrainGenerator } from "./world/TerrainGenerator.js";
     import { UndergroundMineGenerator } from "./world/UndergroundMineGenerator.js";
-    import { TunnelMeshGenerator } from "./world/TunnelMeshGenerator.js";
-    import { buildTunnelRenderGeometry } from "./world/TunnelRenderGeometry.js";
+    import { buildMineVisuals } from "./world/MineVisuals.js";
     import { ExcavationSystem } from "./world/ExcavationSystem.js";
     import { CollisionSystem } from "./world/CollisionSystem.js";
     import { SaveSystem } from "./core/SaveSystem.js";
@@ -400,7 +417,7 @@
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v4.1.4 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v5.0.0 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -449,16 +466,53 @@
       if (pile) syncPileMesh(pile);
     });
     const loadingSystem = new LoadingAndDumpingSystem(materialSystem, null);
+    const fleetLoading = new Map([["scooptram_lhd",loadingSystem],
+      ["cargador_frontal",new LoadingAndDumpingSystem(materialSystem,null,{maxCapacityTonnes:9,maxVolumeM3:5})],
+      ["excavadora_hidraulica",new LoadingAndDumpingSystem(materialSystem,null,{maxCapacityTonnes:5,maxVolumeM3:2.8,loadReachM:8})]]);
+    let activeLoading=loadingSystem;
+    const dozerBucket={tonnes:0,fillPct:0,cuPct:0,lithology:"Hoja",statusMessage:"Empuje: baja la hoja y avanza contra el acopio."};
+    // Surface and deeper mine production sites are real material inventories.
+    const pitRoad=terrainGen.getPitRoadPoints();
+    const pitFloor=pitRoad.at(-1);
+    const destinations=[{id:"N50",name:"N-50 · Entrenamiento",...ugData.trainingSector.parkingPos,ug:true},
+      ...["N-100","N-150","N-200"].map(id=>{const p=ugData.segments.find(s=>s.id==="gal_ppal_"+id).pts[0];return {id,name:id+" · Producción",x:p.x+27,y:p.y,z:p.z,yaw:-Math.PI/2,ug:true};}),
+      {id:"portal",name:"Portal N0",x:467,z:-546,yaw:-.77,ug:false},
+      {id:"pit_top",name:"Rajo · Acceso superior",x:pitRoad[4].x,z:pitRoad[4].z,yaw:Math.atan2(-(pitRoad[5].x-pitRoad[3].x),-(pitRoad[5].z-pitRoad[3].z)),ug:false},
+      {id:"pit_bottom",name:"Rajo · Fondo de producción",x:pitFloor.x+22,z:pitFloor.z+12,yaw:Math.PI/2,ug:false},
+      {id:"plant",name:"Planta · Acopio mineral",x:560,z:585,yaw:Math.PI/2,ug:false},
+      {id:"workshop",name:"Taller pesado",x:-480,z:1505,yaw:0,ug:false},
+      {id:"dump",name:"Botadero estéril",x:-1620,z:910,yaw:0,ug:false}];
+    for(const d of destinations) if(!d.ug)d.y=terrainGen.sampleHeight(d.x,d.z);
+    for(const d of destinations.filter(d=>d.ug&&d.id!=="N50")){
+      const s=ugData.segments.find(s=>s.id==="exp_"+d.id),p=s.pts.at(-1);
+      materialSystem.seedPile("MINERAL_"+d.id,p,240,.82,d.id);
+      const q=ugData.alcoves.find(a=>a.levelId===d.id&&a.type==="estacionamiento");
+      materialSystem.addDumpZone("TRANSFER_"+d.id,"Transferencia "+d.id,q,d.id,7.5);
+    }
+    materialSystem.seedPile("MINERAL_RAJO",{x:pitFloor.x+5,y:terrainGen.sampleHeight(pitFloor.x+5,pitFloor.z+12),z:pitFloor.z+12},750,.62,"Superficie");
+    materialSystem.seedPile("MINERAL_PLANTA",{x:585,y:terrainGen.sampleHeight(585,585),z:585},320,.71,"Superficie");
+    materialSystem.seedPile("ESTERIL_BOTADERO",{x:-1620,y:terrainGen.sampleHeight(-1620,880),z:880},450,.05,"Superficie");
+    for(const z of materialSystem.dumpZones.values())if(z.levelId==="Superficie")z.y=terrainGen.sampleHeight(z.x,z.z);
+    materialSystem.addDumpZone("TRANSFER_RAJO","Transferencia fondo rajo",{x:pitFloor.x+32,y:terrainGen.sampleHeight(pitFloor.x+32,pitFloor.z-10),z:pitFloor.z-10},"Superficie",14);
+    for(const [id,level] of [["EST_ACOPIO_N50","N-50"],["EST_ACOPIO_N100","N-100"]]){
+      const a=ugData.alcoves.find(a=>a.levelId===level&&a.type==="estacionamiento");if(a)Object.assign(materialSystem.dumpZones.get(id),{x:a.x,y:a.y,z:a.z});
+    }
+    const initialWorldMaterial=materialSystem.exportState();
     const production = new MassBalanceAndProduction(materialSystem, loadingSystem);
-    loadingSystem.production = production;
+    production.loadingSystems = fleetLoading;
+    for(const l of fleetLoading.values())l.production=production;
 
     const equipMgr = new EquipmentManager(collision, excavation);
-    const lhdUnit = equipMgr.selectEquipment("scooptram_lhd");
+    let lhdUnit = equipMgr.selectEquipment("scooptram_lhd");
     const trPark = ugData.trainingSector.parkingPos;
     Object.assign(lhdUnit.physics.state, {
       x: trPark.x, y: trPark.y, z: trPark.z, yaw: trPark.yaw,
       inUnderground: true, laborId: "gal_entrenamiento_N50", levelId: "N-50"
     });
+    for(const [id,u] of equipMgr.units)if(id!=="scooptram_lhd"){
+      const dest=destinations.find(d=>d.id===(id==="excavadora_hidraulica"?"pit_bottom":id==="bulldozer"?"dump":"plant"));
+      Object.assign(u.physics.state,{x:dest.x,y:dest.y,z:dest.z,yaw:dest.yaw,inUnderground:false,levelId:"Superficie"});
+    }
     logLoad(`Mundo listo: ${ugData.totalLinearKm} km subterráneos, ${ugData.stopes.length} caserones, ${ugData.refuges.length} refugios.`);
 
     // 3. Configurar Motor WebGL Three.js (100% Local)
@@ -482,11 +536,12 @@
     sunLight.position.set(700, 1000, 450);
     scene.add(sunLight);
 
-    const lhdHeadlight = new THREE.SpotLight(0xfff8e1, 55, 85, Math.PI * 0.30, 0.45, 1.3);
+    const lhdHeadlight = new THREE.SpotLight(0xffefd4, 48, 42, Math.PI * 0.26, 0.68, 2);
     lhdHeadlight.target = new THREE.Object3D();
     scene.add(lhdHeadlight, lhdHeadlight.target);
-    const lhdBeaconLight = new THREE.PointLight(0xf59e0b, 8, 22, 1.6);
+    const lhdBeaconLight = new THREE.PointLight(0xf59e0b, 1, 8, 2);
     scene.add(lhdBeaconLight);
+    const rearWorkLight=new THREE.PointLight(0xfff2df,0,13,2);scene.add(rearWorkLight);
 
     const qualityPresets = {
       low:    { dpr: 1.0,  shadows: false, far: 2200, fog: 0.0020 },
@@ -506,127 +561,10 @@
     }
     applyQuality(currentQuality);
 
-    // 4. Normal map procedural PBR para roca
-    function createRockNormalMap() {
-      const c = document.createElement("canvas");
-      c.width = 128; c.height = 128;
-      const ctx = c.getContext("2d");
-      const img = ctx.createImageData(128, 128);
-      for (let i = 0; i < img.data.length; i += 4) {
-        img.data[i] = Math.sin(i * 0.017) * 28 + 128;
-        img.data[i + 1] = Math.cos(i * 0.031) * 28 + 128;
-        img.data[i + 2] = 240;
-        img.data[i + 3] = 255;
-      }
-      ctx.putImageData(img, 0, 0);
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(8, 8);
-      return tex;
-    }
-    const rockNormal = createRockNormalMap();
-
-    // 5. Terreno 5×5 km + Infraestructura Superficial + Portal + Túneles + Caserones + Refugios
-    setProgress(42, "Construyendo terreno 5×5 km, rajo, portal, galerías y caserones...");
-    const tGeo = new THREE.PlaneGeometry(5000, 5000, 140, 140);
-    tGeo.rotateX(-Math.PI / 2);
-    const tPos = tGeo.attributes.position;
-    const tCol = new Float32Array(tPos.count * 3);
-    for (let i = 0; i < tPos.count; i++) {
-      const x = tPos.getX(i), z = tPos.getZ(i);
-      const y = terrainGen.sampleHeight(x, z);
-      tPos.setY(i, y);
-      const c = y < -80 ? [0.35, 0.28, 0.22] : y < -15 ? [0.48, 0.38, 0.28] : y > 160 ? [0.58, 0.46, 0.36] : [0.68, 0.53, 0.39];
-      tCol[i * 3] = c[0]; tCol[i * 3 + 1] = c[1]; tCol[i * 3 + 2] = c[2];
-    }
-    tGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
-    tGeo.computeVertexNormals();
-    scene.add(new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.05 })));
-
-    // Infraestructura superficial (Chancado, Planta, Talleres, Campamento)
-    const infraMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5, metalness: 0.3 });
-    for (const b of WORLD_CONFIG.infrastructure) {
-      if (!b.w || !b.d || b.type === "dump") continue;
-      const gy = terrainGen.sampleHeight(b.x, b.z);
-      const h = b.h || 14;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, h, b.d), b.type === "plant" ? roofMat : infraMat);
-      mesh.position.set(b.x, gy + h * 0.5, b.z);
-      scene.add(mesh);
-    }
-
-    // Marco estructural de hormigón del Portal N0 (480, 0, -560)
+    setProgress(42,"Construyendo bancos, caminos, planta, túneles de roca y servicios mineros...");
     const portalPos = WORLD_CONFIG.underground.portal;
-    const portalGrp = new THREE.Group();
-    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
-    const pLeft = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.2, 5.0), concreteMat);
-    pLeft.position.set(-3.4, 3.1, 0);
-    const pRight = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.2, 5.0), concreteMat);
-    pRight.position.set(3.4, 3.1, 0);
-    const pTop = new THREE.Mesh(new THREE.BoxGeometry(8.4, 1.5, 5.0), concreteMat);
-    pTop.position.set(0, 6.2, 0);
-    const pSign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.7, 0.2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f }));
-    pSign.position.set(0, 6.2, 2.6);
-    portalGrp.add(pLeft, pRight, pTop, pSign);
-    portalGrp.position.set(portalPos.x, terrainGen.sampleHeight(portalPos.x, portalPos.z), portalPos.z);
-    portalGrp.rotation.y = -0.82;
-    scene.add(portalGrp);
-
-    // Mallas irregulares de todas las galerías (incluyendo Sector Entrenamiento N-50)
-    const tunnelGen = new TunnelMeshGenerator(geo);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0.08, normalMap: rockNormal, side: THREE.DoubleSide });
-    const shotcreteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, metalness: 0.06, normalMap: rockNormal, side: THREE.DoubleSide });
-    const tunnelMeshes = [];
-    for (const seg of ugData.segments) {
-      if (seg.type === "raise") continue;
-      const g = buildTunnelRenderGeometry(tunnelGen, seg);
-      if (!g) continue;
-      const mesh = new THREE.Mesh(g, seg.fortType === "shotcrete" ? shotcreteMat : rockMat);
-      tunnelMeshes.push(mesh);
-      scene.add(mesh);
-    }
-
-    // 10 Caserones (Sublevel Stoping) con geometría interior visible e iluminación de cámara
-    const stopeWallMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.92, normalMap: rockNormal, side: THREE.BackSide });
-    const stopeEdgeMat = new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.55 });
-    for (const st of ugData.stopes) {
-      const box = new THREE.BoxGeometry(st.w, st.h, st.l);
-      const chamber = new THREE.Mesh(box, stopeWallMat);
-      chamber.position.set(st.x, st.y, st.z);
-      scene.add(chamber);
-      const wire = new THREE.LineSegments(new THREE.EdgesGeometry(box), stopeEdgeMat);
-      wire.position.set(st.x, st.y, st.z);
-      scene.add(wire);
-    }
-    const stopeLight = new THREE.PointLight(0xfde68a, 45, 75, 1.2);
-    stopeLight.position.set(ugData.stopes[0].x, ugData.stopes[0].y, ugData.stopes[0].z);
-    scene.add(stopeLight);
-
-    // 4 Refugios Mineros Móviles
-    const refMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.35 });
-    for (const rf of ugData.refuges) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 7.2), refMat);
-      m.position.set(rf.x, rf.y + 1.4, rf.z);
-      scene.add(m);
-    }
-
-    // Balizas e iluminación del Sector Entrenamiento N-50
-    for (const mk of ugData.trainingSector.markers) {
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f })
-      );
-      pole.position.set(mk.x, mk.y + 1.1, mk.z);
-      scene.add(pole);
-    }
-    const n50L1 = new THREE.PointLight(0xffe4b5, 28, 75, 1.3);
-    n50L1.position.set(trPark.x + 15, trPark.y + 3.8, trPark.z);
-    const n50L2 = new THREE.PointLight(0xbae6fd, 28, 75, 1.3);
-    n50L2.position.set(ugData.trainingSector.muckPilePos.x, ugData.trainingSector.muckPilePos.y + 3.8, ugData.trainingSector.muckPilePos.z);
-    const n50L3 = new THREE.PointLight(0x86efac, 28, 75, 1.3);
-    n50L3.position.set(ugData.trainingSector.dumpPointPos.x, ugData.trainingSector.dumpPointPos.y + 3.8, ugData.trainingSector.dumpPointPos.z);
-    scene.add(n50L1, n50L2, n50L3);
-
+    const visuals = buildMineVisuals(scene, terrainGen, ugData, geo, WORLD_CONFIG);
+    const tunnelMeshes = visuals.tunnelMeshes;
     // 6. Acopios Fragmentados y Zonas de Descarga
     const pileMeshes = new Map();
     const dumpZoneMeshes = new Map();
@@ -660,9 +598,10 @@
         pileMeshes.set(pile.id, grp);
       }
       const frac = Math.max(0, pile.remainingTonnes / Math.max(1, pile.initialTonnes));
+      grp.position.set(pile.x,pile.y,pile.z);
       grp.visible = frac > 0.005;
       const sc = Math.cbrt(Math.max(0.05, frac));
-      grp.scale.set(sc, Math.max(0.25, sc), sc);
+      grp.scale.set(sc*(pile.spread||1), Math.max(0.25, sc)/(pile.spread||1)**2, sc*(pile.spread||1));
     }
     for (const p of materialSystem.piles.values()) syncPileMesh(p);
 
@@ -720,17 +659,17 @@
       return g;
     }
 
-    let bucketOreMesh = null;
-    function attachBucketOreMesh(rootObj) {
-      const bktNode = rootObj.getObjectByName("Balde_pivote") || rootObj;
-      bucketOreMesh = new THREE.Mesh(
+    const bucketOreMeshes=new Map();
+    function attachBucketOreMesh(rootObj,spec) {
+      const bktNode = rootObj.getObjectByName(spec.nodes.bucket || "Balde_pivote");if(!bktNode)return;
+      const bucketOreMesh = new THREE.Mesh(
         new THREE.DodecahedronGeometry(0.95, 1),
         new THREE.MeshStandardMaterial({ color: 0x92623a, roughness: 0.92 })
       );
       bucketOreMesh.scale.set(1.25, 0.55, 0.9);
       bucketOreMesh.position.set(0, 0.35, -0.35);
       bucketOreMesh.visible = false;
-      bktNode.add(bucketOreMesh);
+      bktNode.add(bucketOreMesh);bucketOreMeshes.set(spec.id,bucketOreMesh);
     }
 
     // 8. Carga Real de los 4 GLB con GLTFLoader Local
@@ -752,7 +691,7 @@
             });
             scene.add(obj);
             equipMgr.attachObject3D(spec.id, obj, "loaded_glb", null);
-            if (spec.id === "scooptram_lhd") attachBucketOreMesh(obj);
+            if (fleetLoading.has(spec.id)) attachBucketOreMesh(obj,spec);
             glbLoadResults[spec.id] = { ok: true, file: spec.file, meshCount };
             logLoad(`[GLB OK] ${spec.file} cargado (${spec.audited.sizeMB} MB, ${meshCount} mallas).`, "log-ok");
             resolve({ ok: true, spec, meshCount });
@@ -770,7 +709,7 @@
             const prov = buildProvisionalMachine(spec);
             scene.add(prov);
             equipMgr.attachObject3D(spec.id, prov, "provisional_error", reason);
-            if (spec.id === "scooptram_lhd") attachBucketOreMesh(prov);
+            if (fleetLoading.has(spec.id)) attachBucketOreMesh(prov,spec);
             resolve({ ok: false, spec, reason });
           }
         );
@@ -881,6 +820,7 @@
     }
 
     function handleQuickAction(act) {
+      if(walking){if(act==="ignition")toggleWalk();else if(act==="lights")walking.headlights=!walking.headlights;return;}
       const u = equipMgr.getActiveUnit();
       if (!u) return;
       if (act === "ignition") u.physics.toggleIgnition();
@@ -913,6 +853,9 @@
     window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 
     function triggerExcavation() {
+      if(walking){showNotice("Sube al equipo para excavar.");return;}
+      if(lhdUnit.spec.id==="bulldozer"){showNotice("El bulldozer empuja material fragmentado; usa la excavadora o LHD para excavar.");return;}
+      if(!lhdUnit.physics.state.engineOn){showNotice("Enciende el motor para excavar.");return;}
       const cav = equipMgr.excavateWithActiveEquipment();
       showNotice(cav
         ? `Excavado ${cav.id}: ${cav.tonnage} t (${cav.lithology}, Cu ${cav.cuPct}%) disponible como material fragmentado.`
@@ -920,20 +863,78 @@
     }
 
     let cameraOverride = null;
-    document.getElementById("btn-training-tp").onclick = () => {
-      cameraOverride = null;
-      Object.assign(lhdUnit.physics.state, { x: trPark.x, y: trPark.y, z: trPark.z, yaw: trPark.yaw, speedMs: 0, inUnderground: true, levelId: "N-50" });
+    let walking=null;
+    const walkLamp=new THREE.SpotLight(0xf2f3e8,0,24,Math.PI*.30,.72,2);walkLamp.target=new THREE.Object3D();scene.add(walkLamp,walkLamp.target);
+    function toggleWalk(){
+      resetInput();
+      if(walking){walking=null;document.body.classList.remove("walking");document.getElementById("btn-walk").textContent="Explorar a pie";quickButtons.ignition.textContent="MOTOR";document.querySelector('[data-hold="gas"]').textContent="ACEL.";document.querySelector('[data-hold="brake"]').textContent="FRENO";showNotice("Volviste al equipo.");return;}
+      const s=lhdUnit.physics.state;s.speedMs=0;s.parkingBrake=true;s.engineOn=false;
+      const x=s.x+Math.sin(s.yaw)*5.8,z=s.z+Math.cos(s.yaw)*5.8;
+      const pos=collision.resolvePlayerStep({x:s.x,y:s.y+1.75,z:s.z},{x,y:s.y+1.75,z},s.inUnderground);
+      walking={...pos,yaw:s.yaw,inUnderground:s.inUnderground,headlights:true};cameraOverride=null;
+      document.body.classList.add("walking");document.getElementById("btn-walk").textContent="Volver al equipo";quickButtons.ignition.textContent="SUBIR";document.querySelector('[data-hold="gas"]').textContent="AVANZAR";document.querySelector('[data-hold="brake"]').textContent="ATRÁS";showNotice("Exploración a pie · W/S avanzar/retroceder, A/D girar, I volver a máquina.");
+    }
+    document.getElementById("btn-walk").onclick=toggleWalk;
+    let mapUnderground=false,secondaryHydraulics=false;
+    document.getElementById("btn-hyd-bank").onclick=()=>{secondaryHydraulics=!secondaryHydraulics;const labels=secondaryHydraulics?["TORRETA","BRAZO"]:["PLUMA","CUCHARÓN"];for(const [i,k] of ["boomUp","boomDn","bktCurl","bktDump"].entries())document.querySelector('[data-hold="'+k+'"]').innerHTML=labels[Math.floor(i/2)]+'<span class="arrow">'+(i%2?"↓":"↑")+'</span>';document.getElementById("btn-hyd-bank").textContent=secondaryHydraulics?"Hidráulica: torreta / brazo":"Hidráulica: pluma / cucharón";};
+    function selectUnit(id,preserve=false){
+      if(walking)toggleWalk();
+      if(equipMgr.activeEquipmentId===id)return;
+      const old=lhdUnit.physics.state;if(!preserve){if(activeLoading)activeLoading._flushDumpEvent(lhdUnit);old.speedMs=0;old.parkingBrake=true;old.engineOn=false;}
+      lhdUnit=equipMgr.selectEquipment(id);activeLoading=fleetLoading.get(id)||null;cameraOverride=null;secondaryHydraulics=false;document.getElementById("btn-hyd-bank").style.display=id==="excavadora_hidraulica"?"":"none";document.getElementById("btn-hyd-bank").textContent="Hidráulica: pluma / cucharón";
+      document.getElementById("active-machine-label").textContent=lhdUnit.spec.name+":";
+      const labels=id==="bulldozer"?["HOJA","RIPPER"]:id==="excavadora_hidraulica"?["PLUMA","CUCHARÓN"]:["BRAZO","BALDE"];
+      for(const [k,label,arrow] of [["boomUp",labels[0],"↑"],["boomDn",labels[0],"↓"],["bktCurl",labels[1],"↑"],["bktDump",labels[1],"↓"]]){
+        document.querySelector('[data-hold="'+k+'"]').innerHTML=label+'<span class="arrow">'+arrow+'</span>';
+      }
+      document.querySelector('[data-hold="load"]').textContent=id==="bulldozer"?"EMPUJAR":id==="excavadora_hidraulica"?"CARGAR":"CARGAR";
+      document.querySelector('[data-hold="dump"]').textContent=id==="bulldozer"?"NIVELAR":"VACIAR";
+      showNotice(lhdUnit.spec.name+" seleccionado.");
+    }
+    function travel(id){
+      if(walking)toggleWalk();
+      const d=destinations.find(d=>d.id===id);if(!d)return;
+      if(d.ug&&!lhdUnit.spec.audited.undergroundCompatible){showNotice("Equipo solo de superficie. Selecciona el Scooptram para entrar.");return;}
+      cameraOverride=null;
+      Object.assign(lhdUnit.physics.state,{x:d.x,y:d.y,z:d.z,yaw:d.yaw,speedMs:0,parkingBrake:true,inUnderground:d.ug,levelId:d.ug?(d.id==="N50"?"N-50":d.id):"Superficie"});
+      showNotice(d.name+" · Freno de estacionamiento activado.");
+    }
+    const worldModal=document.getElementById("modal-world");
+    const drawMap=()=>{
+      const svg=document.getElementById("mine-map"),level=document.getElementById("map-level").value;
+      const bounds=mapUnderground?[950,-1250,1940,-790]:[-2500,-2500,2500,2500];
+      const project=(x,z)=>[25+(x-bounds[0])/(bounds[2]-bounds[0])*750,20+(z-bounds[1])/(bounds[3]-bounds[1])*310];
+      const line=(pts,color,w=3)=>'<polyline points="'+pts.map(p=>project(p.x,p.z).join(",")).join(" ")+'" fill="none" stroke="'+color+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
+      const spot=(p,label,color)=>{const [x,y]=project(p.x,p.z);return '<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="'+color+'"/><text x="'+(x+7)+'" y="'+(y-7)+'" fill="#e7e2d4" font-size="11">'+label+'</text>';};
+      let content='<rect x="0" y="0" width="800" height="370" fill="#151b20"/>';
+      if(mapUnderground){
+        for(const s of ugData.segments.filter(s=>s.levelId===level||s.id==="rampa_helicoidal"))content+=line(s.pts,s.levelId===level?"#b8a476":"#46535d",s.levelId===level?4:2);
+        for(const st of ugData.stopes.filter(s=>s.levelId===level))content+=spot(st,st.id,"#c98547");
+        for(const r of ugData.refuges.filter(s=>s.levelId===level))content+=spot(r,r.id,"#6ee7a0");
+      }else{
+        content+=line(pitRoad,"#d7a85e",5);
+        for(const b of WORLD_CONFIG.infrastructure)content+=spot(b,b.id,"#9facae");
+      }
+      for(const d of destinations.filter(d=>mapUnderground?d.ug&&(d.id===level||(level==="N-50"&&d.id==="N50")):!d.ug))content+=spot(d,d.name,"#f1b942");
+      const p=lhdUnit.physics.state;if(p.inUnderground===mapUnderground)content+=spot(p,"Tú","#5bd4ff");
+      svg.innerHTML=content+'<text x="20" y="355" font-size="12" fill="#a6a9aa">'+(mapUnderground?level+" · Red de galerías":"5 × 5 km · Norte hacia arriba")+'</text>';
+      document.getElementById("map-level").style.display=mapUnderground?"":"none";
+      document.getElementById("fleet-buttons").innerHTML=[...equipMgr.units.values()].map(u=>'<button class="btn '+(u===lhdUnit?'accent':'')+'" data-unit="'+u.spec.id+'">'+u.spec.name+'</button>').join("");
+      document.querySelectorAll("[data-unit]").forEach(btn=>btn.onclick=()=>{selectUnit(btn.dataset.unit);mapUnderground=lhdUnit.physics.state.inUnderground;drawMap();});
+      document.getElementById("sector-buttons").innerHTML=destinations.filter(d=>d.ug===mapUnderground).map(d=>'<button class="btn" data-sector="'+d.id+'">'+d.name+'</button>').join("");
+      document.querySelectorAll("[data-sector]").forEach(btn=>btn.onclick=()=>{const d=destinations.find(d=>d.id===btn.dataset.sector);if(d.ug&&!lhdUnit.spec.audited.undergroundCompatible){document.getElementById("operation-help").textContent="Escoge el Scooptram LHD para ingresar al subterráneo.";return;}travel(d.id);worldModal.classList.remove("open");mobileUI.setPanelOpen(false);});
+      const goals=[["DESCARGA_ENTRENAMIENTO_N50","N-50 · Entrenamiento",56],["TRANSFER_N-100","N-100 · Producción",100],["TRANSFER_N-150","N-150 · Producción",100],["TRANSFER_N-200","N-200 · Producción",100],["TRANSFER_RAJO","Rajo · Transferencia",100],["STOCKPILE_MINERAL_SUP","Planta · Mineral",90]];
+      document.getElementById("production-goals").innerHTML=goals.map(([id,name,target])=>{const mass=materialSystem.dumpZones.get(id)?.oreTonnes||0;return '<div style="padding:8px;background:#1e2930;border:1px solid #40514c;border-radius:7px;font-size:12px"><b>'+name+'</b><div style="color:#b8dea6;margin:5px 0">'+mass.toFixed(1)+' / '+target+' t'+(mass>=target?' · CUMPLIDO':'')+'</div><progress style="width:100%;accent-color:#c5a64a" max="'+target+'" value="'+Math.min(mass,target)+'"></progress></div>';}).join("");
+      document.getElementById("operation-help").textContent=lhdUnit.spec.id==="bulldozer"?"Empuja o nivela acopios con la hoja. No transporta mineral en balde.":lhdUnit.spec.id==="excavadora_hidraulica"?"Excava, carga y descarga. Teclado J/K para torreta y U/O para brazo. En táctil, cambia el banco hidráulico desde el menú.":"Carga material fragmentado con CARGAR y deposita en zonas señalizadas. Consulta Producción para el balance de masa.";
     };
-    document.getElementById("btn-portal-tp").onclick = () => {
-      cameraOverride = null;
-      const ps = lhdSpec.portalSpawn;
-      Object.assign(lhdUnit.physics.state, { x: ps.x, y: ps.y, z: ps.z, yaw: ps.yaw, speedMs: 0, inUnderground: false, levelId: "N0" });
-    };
-    document.getElementById("btn-surface-tp").onclick = () => {
-      cameraOverride = null;
-      const gy = terrainGen.sampleHeight(520, 580);
-      Object.assign(lhdUnit.physics.state, { x: 520, y: gy, z: 580, yaw: -0.5, speedMs: 0, inUnderground: false, levelId: "Superficie" });
-    };
+    document.getElementById("btn-world").onclick=()=>{mapUnderground=lhdUnit.physics.state.inUnderground;drawMap();worldModal.classList.add("open");mobileUI.setPanelOpen(true);};
+    document.getElementById("btn-close-world").onclick=()=>{worldModal.classList.remove("open");mobileUI.setPanelOpen(false);};
+    document.getElementById("map-surface").onclick=()=>{mapUnderground=false;drawMap();};
+    document.getElementById("map-ug").onclick=()=>{mapUnderground=true;drawMap();};
+    document.getElementById("map-level").onchange=drawMap;
+    document.getElementById("btn-training-tp").onclick=()=>{selectUnit("scooptram_lhd");travel("N50");};
+    document.getElementById("btn-portal-tp").onclick=()=>travel("portal");
+    document.getElementById("btn-surface-tp").onclick=()=>travel("pit_top");
     document.getElementById("btn-cam").onclick = () => { cameraOverride = null; handleQuickAction("cam"); };
     document.getElementById("btn-excavate").onclick = triggerExcavation;
     document.getElementById("btn-sound").onclick = async () => {
@@ -980,6 +981,7 @@
         machinery: equipMgr, excavation, material: materialSystem, loading: loadingSystem,
         production, controlsConfig: touchCfg, graphicsQuality: currentQuality
       });
+      snap.fleetLoading=Object.fromEntries([...fleetLoading].map(([id,l])=>[id,l.exportState()]));
       await saveSystem.save("autosave", snap);
       showNotice(`Partida guardada — Balance Δ=${production.getMassBalance().massErrorTonnes} t.`);
     };
@@ -987,6 +989,12 @@
       const snap = await saveSystem.load("autosave");
       if (!snap) { showNotice("No hay partida guardada todavía."); return; }
       saveSystem.restoreSnapshot(snap, { machinery: equipMgr, excavation, material: materialSystem, loading: loadingSystem, production });
+      for(const p of initialWorldMaterial.piles)if(!materialSystem.piles.has(p.id))materialSystem.seedPile(p.id,p,p.initialTonnes,p.cuPct,p.levelId);
+      for(const z of initialWorldMaterial.dumpZones)if(!materialSystem.dumpZones.has(z.id))materialSystem.addDumpZone(z.id,z.name,z,z.levelId,z.radiusM,z.expectedType);
+      for(const [id,g] of pileMeshes)if(!materialSystem.piles.has(id))g.visible=false;
+      for(const [id,l] of fleetLoading)if(snap.fleetLoading?.[id])l.importState(snap.fleetLoading[id]);else if(id!=="scooptram_lhd")l.importState(new LoadingAndDumpingSystem(materialSystem).exportState());
+      if(walking)toggleWalk();
+      const restored=equipMgr.activeEquipmentId||"scooptram_lhd";equipMgr.activeEquipmentId=null;selectUnit(restored,true);
       if (snap.controlsConfig) { Object.assign(touchCfg, snap.controlsConfig); applyTouchConfig(); }
       if (snap.graphicsQuality) applyQuality(snap.graphicsQuality);
       for (const p of materialSystem.piles.values()) syncPileMesh(p);
@@ -1057,7 +1065,7 @@
       cameraRay.set(cameraAnchor, cameraDirection);
       cameraRay.near = 0.05;
       cameraRay.far = distance;
-      const hit = cameraRay.intersectObjects(tunnelMeshes, false)[0];
+      const hit = cameraRay.intersectObjects(tunnelMeshes.filter(m=>m.geometry.boundingSphere.distanceToPoint(cameraAnchor)<distance+2), false)[0];
       if (hit) camera.position.copy(cameraAnchor).addScaledVector(cameraDirection, Math.max(0, hit.distance - 0.45));
       // Open gallery ends have no cap: also check the projected navigation envelope.
       for (let i = 0; i < 20; i++) {
@@ -1082,7 +1090,7 @@
         camera.position.set(s.x - Math.cos(s.yaw) * 0.65, s.y + 2.15, s.z + Math.sin(s.yaw) * 0.65);
         camera.lookAt(s.x + fwdX * 14, s.y + 1.8, s.z + fwdZ * 14);
       } else if (mode === "bucket") {
-        const tip = loadingSystem.getBucketTipWorld(u);
+        const tip = (activeLoading||loadingSystem).getBucketTipWorld(u);
         camera.position.set(s.x + fwdX * 2.2, s.y + 2.7, s.z + fwdZ * 2.2);
         camera.lookAt(tip.x, tip.y - 0.3, tip.z);
       } else if (mode === "inspection") {
@@ -1107,6 +1115,22 @@
       if (keys.has("d") || keys.has("arrowright")) steer -= 1;
       steer = Math.max(-1, Math.min(1, steer));
 
+      if(walking){
+        const w=walking;audio.update(lhdUnit.physics.state,lhdUnit.hydraulics.hydraulics,lhdUnit.hydraulics.actuators,{tonnes:0},"interior");
+        w.yaw+=steer*dt*1.7;
+        const move=(throttle-(holdState.brake?1:0))*dt*2.7;
+        const nx=w.x-Math.sin(w.yaw)*move,nz=w.z-Math.cos(w.yaw)*move;
+        const p=collision.resolvePlayerStep(w,{x:nx,y:w.y,z:nz},w.inUnderground);
+        Object.assign(w,p);w.inUnderground=p.zoneKind!=="surface";
+        camera.position.set(w.x,w.y,w.z);camera.lookAt(w.x-Math.sin(w.yaw)*8,w.y,w.z-Math.cos(w.yaw)*8);
+        lhdHeadlight.intensity=0;lhdBeaconLight.intensity=0;rearWorkLight.intensity=0;
+        walkLamp.position.copy(camera.position);walkLamp.target.position.set(w.x-Math.sin(w.yaw)*10,w.y-.3,w.z-Math.cos(w.yaw)*10);walkLamp.intensity=w.headlights?38:0;
+        hemiLight.intensity=w.inUnderground?.31:1.2;sunLight.intensity=w.inUnderground?0:2.35;
+        scene.background.setHex(w.inUnderground?0x171a1b:0xaec8dc);scene.fog.color.copy(scene.background);scene.fog.density=w.inUnderground?.025:.00065;
+        document.getElementById("m-level").textContent=w.levelId;document.getElementById("walk-position").textContent=w.levelId+" · "+w.laborId;
+        visuals.update(w,camera);renderer.render(scene,camera);return;
+      }
+      walkLamp.intensity=0;
       const brake = keys.has(" ") || holdState.brake;
       const boomIn = (keys.has("r") || holdState.boomUp ? 1 : 0) - (keys.has("v") || holdState.boomDn ? 1 : 0);
       const bktIn = (keys.has("q") || holdState.bktCurl ? 1 : 0) - (keys.has("t") || holdState.bktDump ? 1 : 0);
@@ -1114,13 +1138,22 @@
       equipMgr.update(dt, {
         throttle, steer, brake,
         useGearSelector: holdState.gas && !keys.has("w") && !keys.has("s"),
-        actuators: { boom: boomIn, bucket: bktIn },
+        actuators: lhdUnit.spec.id==="bulldozer"?{blade:boomIn,ripper:bktIn}:{
+          boom:secondaryHydraulics?0:boomIn,bucket:secondaryHydraulics?0:bktIn,stick:(secondaryHydraulics?bktIn:0)+(keys.has("u")?1:0)-(keys.has("o")?1:0),turret:(secondaryHydraulics?boomIn:0)+(keys.has("j")?1:0)-(keys.has("k")?1:0)
+        },
       });
 
-      const bkt = loadingSystem.update(lhdUnit, dt, {
-        loadActive: keys.has("e") || holdState.load,
-        dumpActive: keys.has("f") || holdState.dump,
-      });
+      const bkt = activeLoading ? activeLoading.update(lhdUnit,dt,{
+        loadActive:keys.has("e")||holdState.load,dumpActive:keys.has("f")||holdState.dump
+      }):dozerBucket;
+      if(!activeLoading){
+        const s=lhdUnit.physics.state,tip=loadingSystem.getBucketTipWorld(lhdUnit),near=materialSystem.findNearestPile(tip.x,s.y,tip.z,6);
+        if(near&&s.engineOn&&(holdState.load||keys.has("e")||holdState.dump||keys.has("f"))){
+          const p=near.pile;
+          if(holdState.dump||keys.has("f")){p.spread=Math.min(2.5,(p.spread||1)+dt*.25);dozerBucket.statusMessage="Nivelando "+p.id;}
+          else if(Math.abs(s.speedMs)>.1){p.x-=Math.sin(s.yaw)*Math.abs(s.speedMs)*dt*.45;p.z-=Math.cos(s.yaw)*Math.abs(s.speedMs)*dt*.45;p.y=terrainGen.sampleHeight(p.x,p.z);dozerBucket.statusMessage="Empujando "+p.id+" · "+p.remainingTonnes.toFixed(0)+" t";}
+        }
+      }
       production.step(dt, lhdUnit);
 
       for (const p of materialSystem.piles.values()) syncPileMesh(p);
@@ -1135,18 +1168,21 @@
           }
         }
       }
-      if (bucketOreMesh) {
-        bucketOreMesh.visible = bkt.tonnes > 0.05;
-        bucketOreMesh.scale.set(1.25, 0.2 + Math.max(0.15, bkt.fillPct / 100) * 0.6, 0.9);
-      }
+      for(const [id,mesh] of bucketOreMeshes){const b=fleetLoading.get(id).bucket;mesh.visible=b.tonnes>.05;mesh.scale.set(1.25,.2+Math.max(.15,b.fillPct/100)*.6,.9);}
 
       const s = lhdUnit.physics.state;
       const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
-      lhdHeadlight.intensity = s.headlights ? 55 : 0;
+      const undergroundView=cameraOverride?cameraOverride.pos[1]<-15:s.inUnderground;
+      hemiLight.intensity=undergroundView?.31:1.20;sunLight.intensity=undergroundView?0:2.35;
+      scene.background.setHex(undergroundView?0x171a1b:0xaec8dc);scene.fog.color.copy(scene.background);
+      scene.fog.density=undergroundView?.025:qualityPresets[currentQuality].fog*.43;
+      lhdHeadlight.intensity = s.headlights ? 70 : 0;
       lhdHeadlight.position.set(s.x + fwdX * 3.5, s.y + 2.2, s.z + fwdZ * 3.5);
       lhdHeadlight.target.position.set(s.x + fwdX * 26, s.y + 1.0, s.z + fwdZ * 26);
       lhdBeaconLight.position.set(s.x, s.y + 3.1, s.z);
-      lhdBeaconLight.intensity = s.beacon && s.engineOn ? 10 : 0;
+      lhdBeaconLight.intensity = s.beacon && s.engineOn ? .7 : 0;
+      rearWorkLight.position.set(s.x-fwdX*3,s.y+2.65,s.z-fwdZ*3);
+      rearWorkLight.intensity=undergroundView&&s.headlights?7:0;
 
       if (diagGroup.visible) {
         const cl = lhdUnit.physics.clearance;
@@ -1198,6 +1234,9 @@
       syncQuickButtons(s);
 
       updateCamera(lhdUnit);
+      for(const u of equipMgr.units.values())if(u.object3D)u.object3D.visible=(u.physics.state.inUnderground===undergroundView)&&Math.hypot(u.physics.state.x-camera.position.x,u.physics.state.y-camera.position.y,u.physics.state.z-camera.position.z)<(undergroundView?130:1800);
+      for(const [id,g] of pileMeshes){const p=materialSystem.piles.get(id);if(p)g.visible=p.remainingTonnes>.001&&Math.abs(p.y-camera.position.y)<(undergroundView?12:800);}
+      visuals.update(cameraOverride?{...s,x:camera.position.x,z:camera.position.z,inUnderground:undergroundView}:s,camera);
       renderer.render(scene, camera);
     }
 
@@ -1267,7 +1306,7 @@
         stepSimulation(0.016);
       },
       runUiProductiveCycle: () => {
-        cameraOverride = null;
+        selectUnit("scooptram_lhd");cameraOverride = null;
         // 1. Encender motor y soltar freno vía acción real de UI
         if (!lhdUnit.physics.state.engineOn) handleQuickAction("ignition");
         if (lhdUnit.physics.state.parkingBrake) handleQuickAction("park");

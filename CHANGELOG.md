@@ -1,3 +1,12 @@
+# v5.0.0 — Operación integrada
+
+- Rajo con bancos de 15 m, rampa continua de 28 m y fondo de producción. Malla adaptativa de 5 m en el rajo y caminos sobre el terreno.
+- 55 tramos / 12,32 km, conexiones en los cuatro niveles, 24 accesos de servicios/refugio, roca con textura y normales multiescala, fortificación y servicios instanciados.
+- Caserones irregulares, refugios con interior simple, infraestructura de planta, taller, correas y estanques; iluminación diferenciada UG/superficie.
+- Mapa y navegación rápida, exploración a pie, flota original de cuatro GLB operables con hidráulica específica, acopios, transferencia, objetivos de toneladas y guardado de inventarios independientes.
+- Sonidos locales de v4.1.4 conservados. La excavación continúa usando el modelo volumétrico simplificado existente; no hay unión booleana exacta ni circuito metalúrgico industrial.
+- Validaciones CPU: node validate.mjs, verify_world_v5.mjs, verify_render_geometry.mjs, verify_gltf_local.mjs, verify_audio.mjs. FPS y aspecto final WebGL requieren dispositivo real.
+
 # Registro de Cambios (CHANGELOG) — Minera Cerro Gris 3D
 
 ## [4.1.4] — Sonido interactivo

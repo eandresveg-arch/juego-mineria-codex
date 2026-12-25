@@ -45,6 +45,12 @@ export class LoadingAndDumpingSystem {
 
   getBucketTipWorld(unit) {
     const s = unit.physics.state;
+    if(unit.spec?.id==="excavadora_hidraulica"){
+      const yaw=s.yaw+(unit.hydraulics.actuators.turret?.value||0);
+      const boom=unit.hydraulics.actuators.boom?.value||0,stick=unit.hydraulics.actuators.stick?.value||0;
+      const reach=4.8+Math.sin(stick)*1.2;
+      return {x:s.x-Math.sin(yaw)*reach,y:s.y+.5+Math.max(0,boom*3),z:s.z-Math.cos(yaw)*reach};
+    }
     const geom = unit.physics.computeArticulatedEnvelope(s.x, s.z, s.yaw, s.steerAngleRad);
     const boomRad = unit.hydraulics.actuators.boom ? unit.hydraulics.actuators.boom.value : 0;
     return {
@@ -217,6 +223,7 @@ export class LoadingAndDumpingSystem {
 
   exportState() {
     return {
+      pendingDump:{tonnes:this._activeDumpAccTonnes,cuTonnes:this._activeDumpCuTonnes,zoneId:this._activeDumpZoneId,origin:this._activeDumpOrigin,lithology:this._activeDumpLithology},
       bucket: {
         ...this.bucket,
         secondaryMinerals: { ...this.bucket.secondaryMinerals },
@@ -227,6 +234,7 @@ export class LoadingAndDumpingSystem {
   importState(data) {
     if (!data || !data.bucket) return;
     Object.assign(this.bucket, data.bucket);
+    const p=data.pendingDump||{};this._activeDumpAccTonnes=p.tonnes||0;this._activeDumpCuTonnes=p.cuTonnes||0;this._activeDumpZoneId=p.zoneId||null;this._activeDumpOrigin=p.origin||null;this._activeDumpLithology=p.lithology||null;
     if (data.bucket.secondaryMinerals) {
       this.bucket.secondaryMinerals = { ...data.bucket.secondaryMinerals };
     }

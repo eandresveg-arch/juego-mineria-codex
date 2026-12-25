@@ -85,7 +85,7 @@ export class CollisionSystem {
       const d = Math.hypot(x - ref.x, z - ref.z);
       if (d < 9.0 && Math.abs(y - (ref.y + this.playerEyeHeight)) < 4.5) {
         const open = this.refugeDoorsOpen.get(ref.id) !== false;
-        if (open && d < bestDist) {
+        if (open && (d < bestDist || (Math.abs(x-ref.x)<1.5 && Math.abs(z-ref.z)<3.4))) {
           bestDist = d;
           best = {
             kind: "refuge",

@@ -44,7 +44,7 @@ export class EquipmentPhysics {
       fuelBurnLph: 0,
       payloadKg: 0,
       grounded: true,
-      inUnderground: (spec.spawn.y || 0) < -5,
+      inUnderground: spec.audited.undergroundCompatible && (spec.spawn.y || 0) < -5,
       laborId: (spec.spawn.y || 0) < -5 ? "gal_entrenamiento_N50" : "Superficie",
       levelId: (spec.spawn.y || 0) < -5 ? "N-50" : "Superficie",
       collided: false,
@@ -302,7 +302,7 @@ export class EquipmentPhysics {
       const surfY = this.collision.terrain.sampleHeight(nx, nz);
       const nearPortal = Math.hypot(nx - 480, nz + 560) < 28;
       const envProbe = this.collision.findNearestUndergroundEnvelope(nx, s.y + 1.4, nz);
-      const inUG = s.inUnderground || nearPortal || (envProbe && s.y < surfY - 2.5);
+      const inUG = s.inUnderground || (nearPortal && this.spec.audited.undergroundCompatible) || (envProbe && s.y < surfY - 2.5 && envProbe.horizDist<9 && this.spec.audited.undergroundCompatible);
 
       if (inUG && envProbe && envProbe.horizDist <= 9.0) {
         const evalRes = this._evaluateUndergroundClearance(nx, s.y, nz, s.yaw, s.steerAngleRad);
@@ -372,6 +372,8 @@ export class EquipmentPhysics {
             passable: evalRes.passable,
           };
         }
+      } else if(s.inUnderground && !nearPortal && envProbe && Math.abs(s.y-envProbe.floorY)<7 && envProbe.horizDist>9) {
+        s.speedMs=0;collided=true;frontHit=true;
       } else {
         // Superficie y Rajo Abierto
         const sx = Math.max(-2480, Math.min(2480, nx));

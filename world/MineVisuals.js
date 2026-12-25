@@ -1,0 +1,206 @@
+import * as THREE from "../vendor/three/build/three.module.min.js";
+import { TunnelMeshGenerator } from "./TunnelMeshGenerator.js";
+import { FortificationAndServices } from "./FortificationAndServices.js";
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hash=(x,y)=>{let n=Math.imul(x+137,374761393)+Math.imul(y+119,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
+const noise=(x,y,n)=>{x=((x%n)+n)%n;y=((y%n)+n)%n;const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return (1-b)*((1-a)*hash(i,j)+a*hash((i+1)%n,j))+b*((1-a)*hash(i,(j+1)%n)+a*hash((i+1)%n,(j+1)%n));};
+export function rockTextures(){
+  const n=256,h=new Float32Array(n*n),pixels=new Uint8Array(n*n*4),normal=new Uint8Array(n*n*4);
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    const u=x/n,v=y/n;
+    const broad=noise(u*5,v*5,5),medium=noise(u*17,v*17,17),fine=noise(u*57,v*57,57);
+    const fissure=Math.pow(1-Math.abs(noise(u*9+medium*.85,v*9,9)*2-1),18);
+    h[y*n+x]=.38*broad+.32*medium+.19*fine+.11*hash(x,y)-.19*fissure;
+    const c=clamp(129+broad*54+medium*44+fine*24-fissure*43+hash(x,y)*11,55,250),i=(y*n+x)*4;
+    pixels.set([c,c*.965,c*.91,255],i);
+  }
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    const i=(y*n+x)*4,dx=(h[y*n+(x+1)%n]-h[y*n+(x+n-1)%n])*3,dy=(h[((y+1)%n)*n+x]-h[((y+n-1)%n)*n+x])*3,l=Math.hypot(dx,dy,1);
+    normal.set([128-127*dx/l,128-127*dy/l,128+127/l,255],i);
+  }
+  const tex=(p,color)=>{const t=new THREE.DataTexture(p,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.needsUpdate=true;return t;};
+  return {map:tex(pixels,true),normalMap:tex(normal,false)};
+}
+const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.83,...extra});
+function box(parent,w,h,d,x,y,z,m,yaw=0){
+  const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.y=yaw;parent.add(o);return o;
+}
+function cyl(parent,r,h,x,y,z,m,r2=r){
+  const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r2,h,20),m);o.position.set(x,y,z);parent.add(o);return o;
+}
+function sign(parent,label,x,y,z,yaw=0,width=2.4,bg="#253d31"){
+  if(typeof document==="undefined")return;
+  const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,512,128);ctx.strokeStyle="#e5dfc9";ctx.lineWidth=8;ctx.strokeRect(7,7,498,114);ctx.fillStyle="#f4f4e9";ctx.font="bold 43px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,256,64,470);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const o=new THREE.Mesh(new THREE.PlaneGeometry(width,width/4),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide}));o.position.set(x,y,z);o.rotation.y=yaw;parent.add(o);
+}
+export function terrainPatch(terrain,x0,z0,size,n){
+  const p=[],c=[],uv=[],ix=[];
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+    const x=x0+i*size/n,z=z0+j*size/n,y=terrain.sampleHeight(x,z),col=terrain.sampleSlopeAndColor(x,z,y,5);
+    p.push(x,y,z);c.push(...col);uv.push(x/14,z/14);
+  }
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ix.push(a,b,a+1,a+1,b,b+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("color",new THREE.Float32BufferAttribute(c,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;
+}
+function pathStrip(parent,points,width,m,terrain){
+  const p=[],uv=[],idx=[];
+  for(let i=0;i<points.length;i++){
+    const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],d=Math.hypot(b.x-a.x,b.z-a.z)||1;
+    const rx=(b.z-a.z)/d,rz=-(b.x-a.x)/d;
+    for(const s of [-1,1]){const x=points[i].x+rx*width*s/2,z=points[i].z+rz*width*s/2;p.push(x,terrain.sampleHeight(x,z)+.12,z);uv.push(s,i*.4);}
+    if(i){let k=i*2;idx.push(k-2,k-1,k,k-1,k+1,k);}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();parent.add(new THREE.Mesh(g,m));
+}
+function route(a,b,step=12){const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/step);return Array.from({length:n+1},(_,i)=>({x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n}));}
+function batch(parent,geometry,material,items,configure){
+  if(!items.length)return;const o=new THREE.InstancedMesh(geometry,material,items.length),d=new THREE.Object3D();
+  for(let i=0;i<items.length;i++){d.position.set(0,0,0);d.rotation.set(0,0,0);d.scale.set(1,1,1);configure(d,items[i]);d.updateMatrix();o.setMatrixAt(i,d.matrix);}
+  o.computeBoundingSphere();parent.add(o);return o;
+}
+function surfaceScene(terrain,cfg,texture){
+  const root=new THREE.Group(),terrainMat=mat(0xffffff,{vertexColors:true,...texture,normalScale:new THREE.Vector2(.65,.65)});
+  for(let z=-2500;z<2500;z+=250)for(let x=-2500;x<2500;x+=250){
+    const pit=terrain.pitCoordinates(x+125,z+125).nd,nearPortal=Math.hypot(x+125-480,z+125+560)<320;
+    const n=pit<1.38?50:nearPortal?50:10;
+    root.add(new THREE.Mesh(terrainPatch(terrain,x,z,250,n),terrainMat));
+  }
+  const roadMat=mat(0x8c8170,{map:texture.map,side:THREE.DoubleSide,roughness:1});
+  const road=terrain.getPitRoadPoints();
+  pathStrip(root,road,25,roadMat,terrain);
+  const berms=road.filter((_,i)=>i%2===0).map((p,i)=>{const k=i*2,prev=road[Math.max(0,k-1)],next=road[Math.min(road.length-1,k+1)],dx=next.x-prev.x,dz=next.z-prev.z,d=Math.hypot(dx,dz)||1;const x=p.x+dz/d*15,z=p.z-dx/d*15;return {x,z,y:terrain.sampleHeight(x,z),a:Math.atan2(dx,dz)};});
+  batch(root,new THREE.BoxGeometry(1,1,1),mat(0x8d7159),berms,(d,p)=>{d.position.set(p.x,p.y+.65,p.z);d.scale.set(2.1,1.3,12);d.rotation.y=p.a;});
+  const routes=[[road[0],{x:140,z:410}],[{x:140,z:410},{x:620,z:520}],[{x:620,z:520},{x:1540,z:790}],[{x:480,z:-560},{x:140,z:410}],[{x:140,z:410},{x:-480,z:1420}],[{x:-480,z:1420},{x:-1620,z:860}],[{x:-480,z:1420},{x:-200,z:2260}]];
+  routes.forEach(([a,b])=>pathStrip(root,route(a,b),18,roadMat,terrain));
+  const metal=mat(0x65767c,{metalness:.5}),roof=mat(0x3d5760),concrete=mat(0x9d978a),dark=mat(0x1e292b),yellow=mat(0xd4a13e),water=mat(0x346775,{roughness:.25,metalness:.15});
+  for(const b of cfg.infrastructure){
+    const y=terrain.sampleHeight(b.x,b.z),h=b.h||12;
+    if(b.type==="dump")continue;
+    if(b.type==="cone"){cyl(root,b.r*.65,h,b.x,y+h/2,b.z,mat(0x6b5036,{map:texture.map}),b.r);continue;}
+    if(b.type==="pond"){cyl(root,b.r*.75,1,b.x,-104,b.z,water);continue;}
+    if(b.type==="pad"){cyl(root,b.r,1,b.x,y+.5,b.z,concrete);continue;}
+    if(!b.w)continue;
+    box(root,b.w+5,.8,b.d+5,b.x,y+.4,b.z,concrete);
+    if(["agua","combustible"].includes(b.id)){
+      for(let i=-1;i<=1;i++){cyl(root,b.w/7,h,b.x+i*b.w/3,y+h/2,b.z,metal);cyl(root,b.w/7+1,1,b.x+i*b.w/3,y+h+.5,b.z,roof);}
+    }else{
+      box(root,b.w,h,b.d,b.x,y+h/2,b.z,metal);
+      box(root,b.w+3,2,b.d+3,b.x,y+h+1,b.z,roof);
+      for(let i=0;i<5;i++){const x=b.x-b.w*.4+i*b.w*.2;box(root,b.w*.15,h*.6,.8,x,y+h*.34,b.z+b.d/2+.5,dark);box(root,1.2,h+1,2,x-b.w*.085,y+h/2,b.z+b.d/2+1,yellow);}
+      if(b.id.includes("chanc")||b.id==="concentradora") for(let i=0;i<3;i++){cyl(root,5,13,b.x-b.w*.3+i*b.w*.3,y+h+7,b.z,metal,7);}
+    }
+    sign(root,b.name,b.x,y+h+4,b.z+b.d/2+.9,0,Math.min(32,b.w*.4));
+  }
+  // Correas transportadoras con torres y banda elevada.
+  for(const [a,b] of routes.slice(1,3)){
+    const pts=route(a,b,28);
+    for(let i=0;i<pts.length;i++){
+      const p=pts[i],y=terrain.sampleHeight(p.x,p.z);
+      box(root,2,12,2,p.x,y+6,p.z,metal);
+      if(i){const q=pts[i-1],len=Math.hypot(p.x-q.x,p.z-q.z),yaw=Math.atan2(p.x-q.x,p.z-q.z);box(root,5,2,len,(p.x+q.x)/2,(y+terrain.sampleHeight(q.x,q.z))/2+12,(p.z+q.z)/2,dark,yaw);}
+    }
+  }
+  const portal=cfg.underground.portal,p=new THREE.Group();p.position.set(portal.x,portal.y,portal.z);p.rotation.y=-.77;
+  box(p,1.2,6.0,4,-3.25,3,0,concrete);box(p,1.2,6,4,3.25,3,0,concrete);box(p,7.7,1.1,4,0,5.8,0,concrete);sign(p,"CERRO GRIS · PORTAL N0",0,5.8,2.06,0,6);root.add(p);
+  return root;
+}
+// Spatial index for junction opening. Triangles wholly inside another nominal void are culled.
+function voidIndex(segments){
+  const grid=new Map(),size=12,key=(x,z)=>Math.floor(x/size)+","+Math.floor(z/size);
+  for(const s of segments)if(s.type!=="raise")for(let i=1;i<s.pts.length;i++){
+    const a=s.pts[i-1],b=s.pts[i],r=s.width/2+.3,e={a,b,s};
+    for(let x=Math.floor((Math.min(a.x,b.x)-r)/size);x<=Math.floor((Math.max(a.x,b.x)+r)/size);x++)for(let z=Math.floor((Math.min(a.z,b.z)-r)/size);z<=Math.floor((Math.max(a.z,b.z)+r)/size);z++){const k=x+","+z;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(e);}
+  }
+  return (x,y,z,id,endpoint=false)=>{
+    for(const {a,b,s} of grid.get(key(x,z))||[]){
+      if(s.id===id)continue;
+      const dx=b.x-a.x,dz=b.z-a.z,den=dx*dx+dz*dz;if(den<.001)continue;
+      const t=((x-a.x)*dx+(z-a.z)*dz)/den;
+      if(t<-.01||t>1.01)continue;
+      const f=clamp(t,0,1),d=Math.hypot(x-a.x-dx*f,z-a.z-dz*f),h=y-a.y-(b.y-a.y)*f;
+      if(d<s.width*.48&&h>(endpoint?-.2:.07)&&h<s.height*(d>s.width*.37?.79:.97))return true;
+    }return false;
+  };
+}
+function tunnelGeometry(data,s,inside,stopes){
+  const p=Array.from(data.positions),c=Array.from(data.colors),uv=Array.from(data.uvs),ix=[],src=data.indices;
+  const inStope=(x,y,z)=>stopes.some(st=>Math.abs(x-st.x)<st.w*.43&&Math.abs(z-st.z)<st.l*.43&&y>st.y-st.h*.5+.12&&y<st.y+st.h*.47);
+  for(let i=0;i<src.length;i+=3){
+    const a=src[i]*3,b=src[i+1]*3,d=src[i+2]*3,x=(p[a]+p[b]+p[d])/3,y=(p[a+1]+p[b+1]+p[d+1])/3,z=(p[a+2]+p[b+2]+p[d+2])/3;
+    if(!inside(x,y,z,s.id)&&!inStope(x,y,z))ix.push(src[i],src[i+1],src[i+2]);
+  }
+  // Rock faces close finite headings; connected intersections and portal remain open.
+  const stride=p.length/3/data.samples.length;
+  for(const end of [0,data.samples.length-1]){
+    const t=data.samples[end];if((s.id==="rampa_acceso"&&end===0)||inside(t.x,t.y+2.2,t.z,s.id,true)||inStope(t.x,t.y+2.2,t.z))continue;
+    const center=p.length/3;p.push(t.x,t.y+s.height*.48,t.z);c.push(.34,.32,.29);uv.push(.5,.5);
+    const k=end*stride;
+    for(let j=0;j<stride-1;j++)ix.push(center,k+j,k+j+1);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("color",new THREE.Float32BufferAttribute(c,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+function undergroundScene(ug,geo,texture){
+  const root=new THREE.Group(),groups=new Map(),lights=[],tunnelMeshes=[];
+  const groupFor=(x,y,z)=>{const k=[Math.floor(x/250),Math.round(y/50),Math.floor(z/250)].join(",");if(!groups.has(k)){const g=new THREE.Group();g.userData.center=new THREE.Vector3((Math.floor(x/250)+.5)*250,Math.round(y/50)*50,(Math.floor(z/250)+.5)*250);groups.set(k,g);root.add(g);}return groups.get(k);};
+  const gen=new TunnelMeshGenerator(geo),inside=voidIndex(ug.segments),rock=mat(0xffffff,{vertexColors:true,...texture,normalScale:new THREE.Vector2(1.15,1.15),side:THREE.DoubleSide});
+  const duct=mat(0xa69538,{roughness:.7}),steel=mat(0x5e6667,{metalness:.55}),blue=mat(0x275b78),red=mat(0x924335),glow=mat(0xeee4ca,{emissive:0xcfc4a3,emissiveIntensity:1.4}),yellow=mat(0xc3a02e),panel=mat(0x353c3b);
+  const pipeGeo=new THREE.CylinderGeometry(1,1,1,10);pipeGeo.rotateX(Math.PI/2);
+  const arc=new THREE.TorusGeometry(2.28,.075,5,20,Math.PI);arc.rotateZ(0);arc.translate(0,2.58,0);
+  // Each gallery uses detailed vertex displacement; service instances are grouped by gallery.
+  for(const s of ug.segments){
+    if(s.type==="raise")continue;
+    const data=gen.buildSegmentData(s,{radialSegs:24,stepLen:2});
+    const mesh=new THREE.Mesh(tunnelGeometry(data,s,inside,ug.stopes),rock);root.add(mesh);tunnelMeshes.push(mesh);
+    const sv=new FortificationAndServices({lightSpacingM:16,archSpacingM:12,boltSpacingM:4}).buildForSegments([data]);
+    const valid=a=>a.filter(p=>!inside(p.x,p.y,p.z,s.id));
+    const pipe=(arr,r,m,yOffset=0)=>batch(root,pipeGeo,m,valid(arr),(d,p)=>{d.position.set(p.x,p.y+yOffset,p.z);d.rotation.order="YXZ";d.rotation.set(-(p.pitch||0),p.yaw,0);d.scale.set(r,r,p.len+.04);});
+    pipe(sv.ventDucts,.33,duct,-.47);pipe(sv.waterPipes,.062,blue);pipe(sv.airPipes,.052,red);pipe(sv.powerTrays,.054,steel);
+    batch(root,arc,steel,valid(sv.arches),(d,p)=>{d.position.set(p.x,p.y,p.z);d.rotation.y=p.yaw;});
+    batch(root,new THREE.BoxGeometry(.18,.06,.18),steel,valid(sv.bolts),(d,p)=>{d.position.set(p.x,p.y-.12,p.z);});
+    const fixtures=valid(sv.lights);lights.push(...fixtures);
+    batch(root,new THREE.BoxGeometry(.42,.12,.85),glow,fixtures,(d,p)=>{d.position.set(p.x,p.y-.2,p.z);});
+  }
+  for(const st of ug.stopes){
+    const g=new THREE.SphereGeometry(1,24,16),p=g.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+.12*hash(i%23,i%17);p.setXYZ(i,x*st.w*.57*f,Math.max(-.92,y)*st.h*.54*f,z*st.l*.57*f);}g.computeVertexNormals();
+    const m=new THREE.Mesh(g,mat(0x635342,{...texture,side:THREE.DoubleSide}));m.position.set(st.x,st.y,st.z);root.add(m);
+    sign(root,st.id+" · CASERÓN",st.x+st.w*.35,st.y-st.h/2+2.7,st.z,Math.PI/2,2);
+  }
+  for(const r of ug.refuges){
+    const g=groupFor(r.x,r.y,r.z),x=r.x,y=r.y,z=r.z;
+    box(g,3.15,.18,7.1,x,y+.09,z,steel);box(g,3.15,.18,7.1,x,y+2.64,z,yellow);
+    box(g,.13,2.52,7.1,x-1.51,y+1.35,z,yellow);box(g,.13,2.52,7.1,x+1.51,y+1.35,z,yellow);
+    box(g,3.15,2.52,.13,x,y+1.35,z-3.49,yellow);
+    box(g,.91,2.52,.13,x-1.12,y+1.35,z+3.49,panel);box(g,.91,2.52,.13,x+1.12,y+1.35,z+3.49,panel);
+    box(g,1.35,.37,.13,x,y+2.45,z+3.49,yellow);box(g,.15,1.94,1.22,x+1.17,y+1.05,z+4.09,steel);
+    for(const side of [-1,1])box(g,.43,.42,4.8,x+side*1.15,y+.51,z-.45,steel);
+    box(g,.6,1.5,.6,x,y+.82,z-2.9,panel);box(g,.85,.09,1.5,x,y+2.45,z,glow);
+    box(g,1.4,.6,.15,x+.62,y+1.75,z+3.72,steel);box(g,.2,.18,.2,x+1.1,y+2.83,z+3,glow);
+    sign(g,r.id+" · REFUGIO",x,y+2.39,z+3.78,0,2.8,"#17573b");
+  }
+  for(const a of ug.alcoves){
+    const g=groupFor(a.x,a.y,a.z);
+    if(a.type!=="estacionamiento"){box(g,1.1,1.8,2.6,a.x+1.25,a.y+.9,a.z, a.type==="electrica"?yellow:steel);for(let i=0;i<3;i++)box(g,.15,.18,.16,a.x+.66,a.y+1.4,a.z-.6+i*.5,glow);}
+    sign(g,a.type.toUpperCase(),a.x,a.y+3.3,a.z-2,0,2.4);
+  }
+  for(const s of ug.segments.filter(x=>x.id.startsWith("enlace_"))){const p=s.pts.at(-1);sign(root,s.levelId,p.x,p.y+3.6,p.z+1.8,0,2.5);}
+  for(const mk of ug.trainingSector.markers){sign(root,mk.id+" · "+mk.label.split(". ").at(-1).split(" (")[0],mk.x,mk.y+2.8,mk.z+2,0,2.4);}
+  return {root,tunnelMeshes,lights,groups};
+}
+export function buildMineVisuals(scene,terrain,ug,geo,cfg){
+  const textures=rockTextures(),surface=surfaceScene(terrain,cfg,textures),underground=undergroundScene(ug,geo,textures);
+  scene.add(surface,underground.root);
+  const lamps=Array.from({length:5},()=>{const l=new THREE.PointLight(0xe8e6d9,0,19,2);scene.add(l);return l;});
+  let ticks=0;
+  return {surface,underground,tunnelMeshes:underground.tunnelMeshes,update(s,camera){
+    const inside=s.inUnderground;surface.visible=!inside||Math.hypot(s.x-cfg.underground.portal.x,s.z-cfg.underground.portal.z)<35;
+    underground.root.visible=inside||Math.hypot(s.x-cfg.underground.portal.x,s.z-cfg.underground.portal.z)<40;
+    if(!inside){lamps.forEach(l=>l.intensity=0);return;}
+    if(++ticks%8===1){
+      const near=underground.lights.map(p=>[p,Math.hypot(p.x-camera.position.x,p.y-camera.position.y,p.z-camera.position.z)]).filter(v=>v[1]<32).sort((a,b)=>a[1]-b[1]);
+      lamps.forEach((l,i)=>{if(!near[i]){l.intensity=0;return;}const p=near[i][0];l.position.set(p.x,p.y-.65,p.z);l.intensity=12;});
+    }
+  }};
+}

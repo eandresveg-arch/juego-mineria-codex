@@ -98,6 +98,7 @@ export class MassBalanceAndProduction {
   getMassBalance() {
     const mat = this.material.getTotals();
     const buckets = this.loadingSystems ? [...this.loadingSystems.values()].map(l=>l.bucket) : [this.loading.bucket];
+    if(this.transit)buckets.push(this.transit);
     const inBucketT = buckets.reduce((sum,b)=>sum+b.tonnes,0);
     const inBucketCuT = buckets.reduce((sum,b)=>sum+b.cuTonnes,0);
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v8.0.0</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v9.0.0</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -181,15 +181,32 @@
 #mini{position:fixed;z-index:17;padding:0;overflow:hidden;border-radius:50%;border:1px solid #91abc580;background:#091521e8;box-shadow:0 3px 12px #0006;touch-action:manipulation;cursor:pointer}
 #mini-plan{display:block;width:100%;height:100%}
 body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
+#operations{background:linear-gradient(110deg,#142a31,#121d27);border:1px solid #365660;border-radius:12px;font-size:12px;line-height:1.5;color:#cae0e1;padding:12px;margin:8px 0 12px}
+#operations summary{font-weight:700;color:#f4d393;cursor:pointer;padding:7px 0}
+#op-head{font-size:16px;color:#fff}
+#op-msg{color:#ffcc73;font-weight:700}
+#op-progress{width:100%;height:8px;accent-color:#5bdcbb}
+#op-units{white-space:pre-line;line-height:1.85}
+.op-line,.op-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.op-line{justify-content:space-between}
+.op-actions{margin:7px 0}
+#operations .btn{min-height:36px;white-space:normal}
+#operations .btn:disabled{opacity:.72}
+#op-stats{font-weight:700;color:#91e4cc}
+#work-status{position:fixed;z-index:24;top:102px;left:50%;transform:translateX(-50%);color:#ffe2a2;font:600 12px system-ui;background:#0b1a24e8;border:1px solid #a58645;padding:7px 11px;border-radius:20px;cursor:pointer;max-width:42vw}
+body.mobile-ui #work-status{top:calc(var(--safe-top) + var(--bar-h) + 7px);max-width:51vw;font-size:10px;padding:6px 8px}
+body.panel-open #work-status,body.context-notice #work-status,body.menu-open #work-status{display:none}
+@media(orientation:portrait){body.mobile-ui #work-status{top:calc(var(--safe-top) + var(--bar-h) + 61px);left:68%}}
 </style></head>
 <body>
+<button id="work-status" hidden></button>
 <button id="mini" hidden aria-label="Abrir mapa y flota" title="Abrir mapa y flota"><canvas id="mini-plan"></canvas></button>
   <div id="viewport"></div>
 
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v8.0.0</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v9.0.0</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -197,14 +214,14 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
         <span id="load-pct">0%</span>
       </div>
       <div id="load-log"></div>
-      <div style="font-size:12px;color:#bbc8d6;margin-top:8px">DualSense · pulsa y suelta un botón, luego ✕ para entrar. Consulta los controles en Mapa y flota.</div>
+      <div style="font-size:12px;color:#bbc8d6;margin-top:8px">DualSense · pulsa y suelta un botón, luego ✕ para entrar. Consulta los controles en Operaciones y mapa.</div>
       <button id="btn-enter-sim">Ingresar al Sector Entrenamiento N-50 (Scooptram LHD V18)</button>
     </div>
   </div>
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v8.0.0</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v9.0.0</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -216,8 +233,8 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v8.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
-      <button class="btn accent" id="btn-world">Mapa y flota</button>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v9.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <button class="btn accent" id="btn-world">Operaciones y mapa</button>
       <button class="btn" id="mini-toggle">Minimapa</button>
       <button class="btn" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
@@ -318,6 +335,24 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
   <div class="modal-backdrop" id="modal-world">
     <div class="modal-card" style="max-width:860px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3>Operación Cerro Gris</h3><button class="btn" id="btn-close-world">Cerrar</button></div>
+      <section id="operations">
+        <div class="op-line"><strong id="op-head"></strong><button class="btn" id="op-level"></button></div>
+        <progress id="op-progress" max="1" value="0"></progress>
+        <div id="op-done"></div>
+        <div class="op-actions"><button id="dispatch" class="btn accent">Despachar</button><button class="btn" id="op-guide">Guiar al frente</button><button class="btn" id="op-rate">Acarreo ×1</button></div>
+        <div id="op-stats"></div><div id="op-metrics"></div>
+        <details open><summary>Taller móvil · fallas de práctica</summary>
+          <div id="op-case"></div>
+          <div class="op-actions"><button class="btn" id="op-challenge">Crear falla</button><button class="btn" id="op-test">Medir</button>
+          <button class="btn" id="op-relay">Relé</button><button class="btn" id="op-filter">Filtro</button><button class="btn" id="op-seal">Sellos</button><button class="btn" id="op-stock">Kit · US$ 110</button></div>
+        </details>
+        <details><summary>Control de flota y contratos</summary>
+          <p>Despachar posiciona el equipo y ejecuta la tarea con PARK. La tronadura es una transición virtual. La ventilación y el retiro de marina continúan por cuenta de la cuadrilla. El turno paga US$ 1.200 por avance terminado y descuenta US$ 1,20 por tonelada de acarreo contratado.</p>
+          <p>Explora a pie los alrededores del taller, el botadero y el portal. Hay tres objetos antiguos cerca de las zonas de llegada.</p>
+          <div id="op-units"></div>
+        </details>
+        <div id="op-msg" role="status"></div>
+      </section>
       <p style="color:var(--muted);font-size:13px">Selecciona un equipo o un sector. Los cambios rápidos de sector son traslados de simulación.</p>
       <div style="display:flex;flex-wrap:wrap;gap:7px" id="fleet-buttons"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><button class="btn active" id="map-surface">Superficie</button><button class="btn" id="map-ug">Subterránea</button><select class="btn" id="map-level"><option>N0</option><option selected>N-50</option><option>N-100</option><option>N-150</option><option>N-200</option></select></div>
@@ -357,7 +392,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
           <button class="btn" id="plant-mill"></button><button class="btn" id="plant-cells"></button>
         </div>
         <button class="btn" id="plant-toggle">Detener planta</button> <button class="btn accent" id="plant-sell">Vender concentrado</button>
-        <div style="font-size:12px">Despacho automático desde transferencias y acopios de descarga · recuperación 88 % · concentrado 25 % Cu · US$ 8.000/t Cu simulados</div>
+        <div style="font-size:12px">Despacho automático desde transferencias y acopios de descarga · recuperación según régimen · concentrado 25 % Cu · US$ 8.000/t Cu simulados</div>
       </section>
       <div class="kpi-grid" id="prod-kpis"></div>
       <svg id="prod-chart" viewBox="0 0 700 140" preserveAspectRatio="none"></svg>
@@ -412,6 +447,10 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
     import { MassBalanceAndProduction } from "./production/MassBalanceAndProduction.js";
 
     import {installIndustrialScene} from "./world/IndustrialScene.js";
+    import {addServiceFleet} from "./machinery/ServiceFleet.js";
+    import {Development,workFaces,setupTransfers} from "./production/Development.js";
+    import {installWorkScene,installFinds} from "./world/WorkScene.js";
+    import {mountOperations} from "./ui/Operations.js";
     import {createTruck,transferToTruck} from "./machinery/Haulage.js";
     import {DualSense} from "./ui/DualSense.js";
     import {Plant,alignZones} from "./production/Plant.js";
@@ -458,7 +497,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v8.0.0 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v9.0.0 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -553,6 +592,8 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
     }
     destinations.push({id:"mills",name:"Planta · Molinos y celdas",x:1518,y:terrainGen.sampleHeight(1518,945),z:945,yaw:0,ug:false});
     destinations.push({id:"fuel",name:"Combustible",x:-30,y:terrainGen.sampleHeight(-30,1520),z:1520,yaw:0,ug:false});
+    const faces=workFaces(ugData);
+    setupTransfers(materialSystem,faces);
     const initialWorldMaterial=materialSystem.exportState();
     const production = new MassBalanceAndProduction(materialSystem, loadingSystem);
     production.loadingSystems = fleetLoading;
@@ -589,6 +630,11 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       const truck=createTruck(ug,spawn,equipMgr,fleetLoading,materialSystem,production);
       scene.add(truck.object3D);
     }
+    const ops=new Development(faces,materialSystem,excavation,production);
+    const serviceUnits=addServiceFleet(equipMgr,scene,faces,terrainGen);
+    const serviceDefaults=structuredClone(equipMgr.exportSaveState().fleet);
+    const renderWork=installWorkScene(scene,ops,equipMgr);
+    const findObjects=installFinds(scene,ops,equipMgr,terrainGen);
     const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 4800);
 
     const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4b382a, 0.85);
@@ -921,6 +967,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
 
     function triggerExcavation() {
       if(walking){showNotice("Sube al equipo para excavar.");return;}
+      if(lhdUnit.spec.service){panel.run();return}
       if(lhdUnit.spec.truck){showNotice("Usa un equipo de excavación.");return;}
       if(lhdUnit.spec.id==="bulldozer"){showNotice("El bulldozer empuja material fragmentado; usa la excavadora o LHD para excavar.");return;}
       if(!lhdUnit.physics.state.engineOn){showNotice("Enciende el motor para excavar.");return;}
@@ -932,6 +979,9 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
         if(nd<1&&(terrainGen.pitRoadAt(angle,nd,radius)?.distance??Infinity)<20){
           showNotice("Calzada del rajo · excava en el banco fuera del camino.");return;
         }
+      }
+      if(st.inUnderground&&faces.some(f=>Math.abs(st.y-f.y)<6&&Math.abs(st.x-f.x)<13&&st.z<f.z+22&&st.z>f.z-35)){
+        showNotice("Frente de contrato · usa Operaciones para avanzar.");return;
       }
       const cav = equipMgr.excavateWithActiveEquipment();
       if(cav&&!st.inUnderground)visuals.surface.refreshCuts(excavation.cavities);
@@ -965,12 +1015,12 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       const old=lhdUnit.physics.state;if(!preserve){if(activeLoading)activeLoading._flushDumpEvent(lhdUnit);old.speedMs=0;old.parkingBrake=true;old.engineOn=false;}
       lhdUnit=equipMgr.selectEquipment(id);activeLoading=fleetLoading.get(id)||null;cameraOverride=null;secondaryHydraulics=false;document.getElementById("btn-hyd-bank").style.display=id==="excavadora_hidraulica"?"":"none";document.getElementById("btn-hyd-bank").textContent="Hidráulica: pluma / cucharón";
       document.getElementById("active-machine-label").textContent=lhdUnit.spec.name+":";
-      const labels=lhdUnit.spec.truck?["TOLVA","—"]:id==="bulldozer"?["HOJA","RIPPER"]:id==="excavadora_hidraulica"?["PLUMA","CUCHARÓN"]:["BRAZO","BALDE"];
+      const labels=lhdUnit.spec.service?(id==="pickup"?["—","—"]:id==="jumbo"?["IZQ","DER"]:["BRAZO","GIRO"]):lhdUnit.spec.truck?["TOLVA","—"]:id==="bulldozer"?["HOJA","RIPPER"]:id==="excavadora_hidraulica"?["PLUMA","CUCHARÓN"]:["BRAZO","BALDE"];
       for(const [k,label,arrow] of [["boomUp",labels[0],"↑"],["boomDn",labels[0],"↓"],["bktCurl",labels[1],"↑"],["bktDump",labels[1],"↓"]]){
         document.querySelector('[data-hold="'+k+'"]').innerHTML=label+'<span class="arrow">'+arrow+'</span>';
       }
-      document.querySelector('[data-hold="load"]').textContent=id==="bulldozer"?"EMPUJAR":id==="excavadora_hidraulica"?"CARGAR":"CARGAR";
-      document.querySelector('[data-hold="dump"]').textContent=id==="bulldozer"?"NIVELAR":"VACIAR";
+      document.querySelector('[data-hold="load"]').textContent=lhdUnit.spec.service?"TAREA":id==="bulldozer"?"EMPUJAR":id==="excavadora_hidraulica"?"CARGAR":"CARGAR";
+      document.querySelector('[data-hold="dump"]').textContent=lhdUnit.spec.service?"PANEL":id==="bulldozer"?"NIVELAR":"VACIAR";
       showNotice(lhdUnit.spec.name+" seleccionado.");
     }
     function travel(id){
@@ -987,6 +1037,25 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
     }
     const worldModal=document.getElementById("modal-world");
     let gps=null;
+    const panel=mountOperations({ops,manager:equipMgr,plant:()=>plant,notify:showNotice,report:production,
+      close:()=>{worldModal.classList.remove("open");mobileUI.setPanelOpen(false);mobileUI.closeMenu();resetInput()},
+      focus:f=>{gps=f;gpsButton.textContent="Guía UG · Frente "+f.levelId},
+      go:()=>{
+        const id=ops.task[1],q=ops.target;
+        selectUnit(id);cameraOverride=null;
+        for(const [i,u] of serviceUnits.entries()){
+          if(u===lhdUnit)continue;
+          const s=u.physics.state;
+          if(Math.abs(s.x-q.x)>6||Math.abs(s.y-q.y)>5||Math.abs(s.z-ops.face.z)>85)continue;
+          const bay=ugData.maneuverBays.find(b=>b.levelId===faces[i%4].levelId&&b.code===(i===4?"ESTE":"NORTE"));
+          Object.assign(s,{x:bay.x,y:bay.y,z:bay.z,yaw:bay.yaw,levelId:bay.levelId,engineOn:false,speedMs:0,parkingBrake:true,inUnderground:true});
+        }
+        const s=lhdUnit.physics.state;
+        if(s.fuelLiters<=0){showNotice("Abastece el equipo");return false}
+        Object.assign(s,q,{inUnderground:true,laborId:"Desarrollo",engineOn:true,gear:"N",speedMs:0,parkingBrake:true,steerAngleRad:0,headlights:true});
+        equipMgr.activeCameraMode="exterior";mobileUI.setCamera("exterior");
+        document.getElementById("btn-cam").textContent="Cám: exterior";return true;
+      }});
     const roads=surfaceRoutes(pitRoad);
     const gpsButton=document.getElementById("gps-toggle");
     gpsButton.onclick=()=>{
@@ -996,6 +1065,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
     };
     const updateMiniMap=installMiniMap({mine:ugData,road:pitRoad,routes:roads,materials:materialSystem,sites:destinations,target:()=>gps,player:()=>walking||lhdUnit.physics.state});
     const drawMap=()=>{
+      panel.draw();
       const svg=document.getElementById("mine-map"),level=document.getElementById("map-level").value;
       const bounds=mapUnderground?level==="N0"?[425,-1300,1550,-480]:[850,-1310,1985,-760]:[-2500,-2500,2500,2500];
       const project=(x,z)=>[25+(x-bounds[0])/(bounds[2]-bounds[0])*750,20+(z-bounds[1])/(bounds[3]-bounds[1])*310];
@@ -1028,7 +1098,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       const hyd=lhdUnit.hydraulics,wear=hyd.degradation;
       document.getElementById("diagnosis").textContent="Taller · Filtro "+(wear.filterPct||0).toFixed(0)+" % saturado · Pérdida de caudal "+(100*wear.internalLeakRate).toFixed(0)+" % · Aceite "+hyd.hydraulics.oilTempC.toFixed(0)+" °C · "+(wear.activeFaults.length?"Revisión necesaria":"Operativo")+" · Servicio US$ "+(wear.wearPct*12+(wear.filterPct||0)*2).toFixed(0);
       document.getElementById("shift").textContent="Turno "+plant.shift+" · "+(production.stats.accumulatedHauledTonnes-plant.startT).toFixed(1)+"/150 t · "+(plant.sold.cu-plant.startCu).toFixed(2)+"/0,75 t Cu vendido · Desgaste "+lhdUnit.hydraulics.degradation.wearPct.toFixed(1)+" % · Bitácoras "+plant.finds.length+"/4";
-      document.getElementById("operation-help").textContent=lhdUnit.spec.truck?"Acerca la cola al acopio y mantén Cargar. También puedes estacionar con PARK y vaciar un balde junto a la tolva. En destino mantén Vaciar y baja la tolva antes de partir.":lhdUnit.spec.id==="bulldozer"?"Empuja o nivela acopios con la hoja. No transporta mineral en balde.":lhdUnit.spec.id==="excavadora_hidraulica"?"Excava, carga y descarga. Teclado J/K para torreta y U/O para brazo. En táctil, cambia el banco hidráulico desde el menú.":"Carga material fragmentado con CARGAR y deposita en zonas señalizadas. Consulta Producción para el balance de masa.";
+      document.getElementById("operation-help").textContent=lhdUnit.spec.service?"Usa Despachar para iniciar la tarea indicada. X o cruceta izquierda repite esta acción.":lhdUnit.spec.truck?"Acerca la cola al acopio y mantén Cargar. También puedes estacionar con PARK y vaciar un balde junto a la tolva. En destino mantén Vaciar y baja la tolva antes de partir.":lhdUnit.spec.id==="bulldozer"?"Empuja o nivela acopios con la hoja. No transporta mineral en balde.":lhdUnit.spec.id==="excavadora_hidraulica"?"Excava, carga y descarga. Teclado J/K para torreta y U/O para brazo. En táctil, cambia el banco hidráulico desde el menú.":"Carga material fragmentado con CARGAR y deposita en zonas señalizadas. Consulta Producción para el balance de masa.";
     };
     document.getElementById("btn-world").onclick=()=>{mapUnderground=(walking||lhdUnit.physics.state).inUnderground;if(mapUnderground)document.getElementById("map-level").value=mapLevel(walking||lhdUnit.physics.state);drawMap();worldModal.classList.add("open");mobileUI.setPanelOpen(true);};
     document.getElementById("btn-close-world").onclick=()=>{worldModal.classList.remove("open");mobileUI.setPanelOpen(false);};
@@ -1086,6 +1156,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
         machinery: equipMgr, excavation, material: materialSystem, loading: loadingSystem,
         production, controlsConfig: touchCfg, graphicsQuality: currentQuality
       });
+      snap.development=ops.save();
       snap.plant=structuredClone(plant);
       snap.fleetLoading=Object.fromEntries([...fleetLoading].map(([id,l])=>[id,l.exportState()]));
       try{await saveSystem.save(slot, snap);}catch{showNotice("No se pudo guardar. Comprueba el espacio disponible.");return;}
@@ -1101,11 +1172,14 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       nextSave=120;gps=null;gpsButton.textContent="Guía UG · Apagada";
       if (!snap) { showNotice("No hay partida guardada todavía."); return; }
       const previous=excavation.cavities.filter(c=>c.underground);
+      equipMgr.importSaveState({fleet:Object.fromEntries(serviceUnits.map(u=>[u.spec.id,structuredClone(serviceDefaults[u.spec.id])]))});
       saveSystem.restoreSnapshot(snap, { machinery: equipMgr, excavation, material: materialSystem, loading: loadingSystem, production });
+      ops.restore(snap.development);
       visuals.surface.refreshCuts(excavation.cavities);
       const cuts=excavation.cavities.filter(c=>c.underground);visuals.underground.rebuild(cuts,previous.concat(cuts));
       for(const p of initialWorldMaterial.piles)if(!materialSystem.piles.has(p.id))materialSystem.seedPile(p.id,p,p.initialTonnes,p.cuPct,p.levelId);
       for(const z of initialWorldMaterial.dumpZones)if(!materialSystem.dumpZones.has(z.id))materialSystem.addDumpZone(z.id,z.name,z,z.levelId,z.radiusM,z.expectedType);
+      setupTransfers(materialSystem,faces);
       alignZones(materialSystem,ugData);plant=new Plant(snap.plant);
       for(const [id,g] of pileMeshes)if(!materialSystem.piles.has(id))g.visible=false;
       for(const [id,l] of fleetLoading)if(snap.fleetLoading?.[id])l.importState(snap.fleetLoading[id]);else if(id!=="scooptram_lhd")l.importState(new LoadingAndDumpingSystem(materialSystem).exportState());
@@ -1207,6 +1281,11 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       const mode = equipMgr.activeCameraMode;
       const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
       if (mode === "interior") {
+        if(u.spec.service){
+          const y=u.spec.id==="pickup"?1.55:2.35;
+          camera.position.set(s.x+fwdX*1.45,s.y+y,s.z+fwdZ*1.45);
+          camera.lookAt(s.x+fwdX*22,s.y+y-1.4,s.z+fwdZ*22);return;
+        }
         if(u.spec.truck){
           const a=u.spec.audited,h=a.undergroundCompatible?2.6:4.55;
           camera.position.set(s.x+fwdX*a.lengthM*.45-Math.cos(s.yaw)*a.widthM*.21,s.y+h,s.z+fwdZ*a.lengthM*.45+Math.sin(s.yaw)*a.widthM*.21);
@@ -1330,7 +1409,20 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       scene.fog.density=inside?.017:qualityPresets[currentQuality].fog*.43;
     }
     const daySky=new THREE.Color(0xaec8dc);
+    let wasTask=false,wasPanel=false;
+    const workEvents={position:()=>walking||lhdUnit.physics.state,notify:showNotice,rebuild:c=>visuals.underground.rebuild(excavation.cavities.filter(v=>v.underground),[c])};
     function stepSimulation(dt) {
+      const bonus=ops.bonus,cost=ops.expenses;
+      const taskHeld=pad.load||holdState.load||keys.has("e"),panelHeld=pad.dump||holdState.dump||keys.has("f");
+      if(lhdUnit.spec.service&&!walking&&!worldModal.classList.contains("open")){
+        if(taskHeld&&!wasTask&&!ops.job.active)panel.run();
+        if(panelHeld&&!wasPanel)document.getElementById("btn-world").click();
+      }
+      wasTask=taskHeld;wasPanel=panelHeld;
+      ops.step(dt,walking?null:lhdUnit,workEvents);
+      plant.cash+=ops.bonus-bonus;plant.maintenance+=ops.expenses-cost;
+      findObjects(walking||lhdUnit.physics.state,!!walking,showNotice);
+      panel.tick(dt);
       if(started&&!document.hidden&&(nextSave-=dt)<=0){nextSave=120;saveRun("rolling8");}
       plant.step(dt,materialSystem.dumpZones);animatePlant(dt,plant);
       if(plant.finishShift(production.stats.accumulatedHauledTonnes))showNotice("Turno completado · bono US$ 500 · nuevo turno "+plant.shift);
@@ -1372,6 +1464,9 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
         lighting(w.inUnderground);
         production.step(dt,lhdUnit);
         document.getElementById("m-level").textContent=w.levelId;document.getElementById("walk-position").textContent=w.levelId+" · "+w.laborId;
+        for(const u of equipMgr.units.values())if(u.object3D)u.object3D.visible=u.physics.state.inUnderground===w.inUnderground&&Math.abs(u.physics.state.y-w.y)<(w.inUnderground?14:800);
+        for(const u of serviceUnits)for(const child of u.object3D.children)child.visible=true;
+        renderWork(camera,w,lhdUnit,false,currentQuality);
         visuals.update(w,camera);renderer.render(scene,camera);return;
       }
       walkLamp.intensity=0;
@@ -1379,6 +1474,10 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       const boomIn = (pad.boom||0)+(keys.has("r") || holdState.boomUp ? 1 : 0) - (keys.has("v") || holdState.boomDn ? 1 : 0);
       const bktIn = (pad.bucket||0)+(keys.has("q") || holdState.bktCurl ? 1 : 0) - (keys.has("t") || holdState.bktDump ? 1 : 0);
 
+      for(const u of equipMgr.units.values()){
+        const fault=ops.fault?.id===u.spec.id?ops.fault:null;
+        u.hydraulics.caseFault=fault;
+      }
       equipMgr.update(dt, {
         throttle, steer, brake,
         useGearSelector: (pad.gas||holdState.gas) && !keys.has("w") && !keys.has("s"),
@@ -1393,7 +1492,10 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
         loadActive:(pad.load||keys.has("e")||holdState.load)&&(!lhdUnit.spec.truck||lhdUnit.hydraulics.actuators.boom.value<.1),
         dumpActive:dumping&&(!lhdUnit.spec.truck||(Math.abs(lhdUnit.physics.state.speedMs)<.15&&lhdUnit.hydraulics.actuators.boom.value>.15))
       }):dozerBucket;
-      if(!activeLoading){
+      if(lhdUnit.spec.service){
+        dozerBucket.lithology="Servicios";dozerBucket.statusMessage=ops.face.levelId+" · "+ops.task[0]+" · X para despachar";
+      }else if(!activeLoading){
+        dozerBucket.lithology="Hoja";dozerBucket.statusMessage="Baja la hoja para mover material.";
         const s=lhdUnit.physics.state,tip=loadingSystem.getBucketTipWorld(lhdUnit),near=materialSystem.findNearestPile(tip.x,s.y,tip.z,6);
         if(near&&s.engineOn&&(pad.load||pad.dump||holdState.load||keys.has("e")||holdState.dump||keys.has("f"))){
           const p=near.pile;
@@ -1451,7 +1553,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
         document.getElementById("d-swept").textContent = `${cl.sweptWidthM} m`;
         document.getElementById("d-frames").textContent = `${s.rearFrameCollided ? "ROCE" : "OK"} / ${s.frontFrameCollided ? "ROCE" : "OK"}`;
         document.getElementById("d-status").textContent = cl.interferenceDetail;
-        document.getElementById("d-glb").textContent = lhdUnit.loadStatus === "loaded_glb" ? "GLB Real OK" : lhdUnit.spec.truck?"Camión procedural":"PROVISIONAL";
+        document.getElementById("d-glb").textContent = lhdUnit.loadStatus === "loaded_glb" ? "GLB Real OK" : lhdUnit.spec.service?"Modelo de servicio":lhdUnit.spec.truck?"Camión procedural":"PROVISIONAL";
       }
 
       const h = lhdUnit.hydraulics.hydraulics;
@@ -1489,6 +1591,14 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
       for(const u of equipMgr.units.values())if(u.object3D)u.object3D.visible=(u.physics.state.inUnderground===undergroundView)&&Math.hypot(u.physics.state.x-camera.position.x,u.physics.state.y-camera.position.y,u.physics.state.z-camera.position.z)<(undergroundView?130:1800);
       for(const [id,g] of pileMeshes){const p=materialSystem.piles.get(id);if(p)g.visible=p.remainingTonnes>.001&&Math.abs(p.y-camera.position.y)<(undergroundView?12:800);}
       visuals.update(cameraOverride?{...s,x:camera.position.x,z:camera.position.z,inUnderground:undergroundView}:s,camera);
+      for(const u of serviceUnits)for(const child of u.object3D.children)child.visible=true;
+      const cabMode=!cameraOverride&&equipMgr.activeCameraMode==="interior";
+      if(cabMode&&lhdUnit.object3D){
+        if(lhdUnit.spec.service&&lhdUnit.spec.id!=="pickup"){
+          for(const child of lhdUnit.object3D.children)child.visible=child.name.startsWith("giro");
+        }else lhdUnit.object3D.visible=false;
+      }
+      renderWork(camera,s,lhdUnit,cabMode,currentQuality);
       renderer.render(scene, camera);
     }
 
@@ -1512,7 +1622,7 @@ body.panel-open #mini,body.menu-open #mini,#mini[hidden]{display:none}
     }
 
     // Handle estructurado de inspección y captura para pruebas automatizadas en navegador real
-    if(["localhost","128.0.0.1"].includes(location.hostname))window.__MCG_DEBUG__ = {
+    if(["localhost","127.0.0.1"].includes(location.hostname))window.__MCG_DEBUG__ = {
       waitAllGlbs: () => allDeferredDone.then(() => glbLoadResults),
       getStatus: () => ({
         gpuDiag,

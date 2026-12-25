@@ -1,4 +1,4 @@
-const APP_VERSION = "8.0.0";
+const APP_VERSION = "9.0.0";
 const CACHE_NAME = `minera-cerro-gris-v${APP_VERSION}`;
 const CACHE_PREFIX = "minera-cerro-gris-";
 
@@ -10,6 +10,10 @@ const CORE_ASSETS = [
   "./machinery/Haulage.js",
   "./ui/DualSense.js",
   "./ui/MiniMap.js",
+  "./ui/Operations.js",
+  "./machinery/ServiceFleet.js",
+  "./world/WorkScene.js",
+  "./production/Development.js",
   "./production/Plant.js",
   "./assets/machinery/scooptram_lhd_v18.glb",
   "./assets/machinery/cargador_frontal_v6.glb",

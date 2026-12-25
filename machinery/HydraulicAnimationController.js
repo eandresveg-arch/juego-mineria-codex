@@ -79,7 +79,14 @@ export class HydraulicAnimationController {
   update(dt, engineOn, rpmNormalized = 0.25, payloadRatio = 0, steerRateRadS = 0) {
     const leakPenalty = Math.max(0.38,1-this.degradation.internalLeakRate-.004*(this.degradation.filterPct||0));
     const wearPenalty = Math.max(0.65, 1.0 - this.degradation.wearPct * 0.003);
-    const eff = leakPenalty * wearPenalty;
+    const fault=this.caseFault;
+    const eff=leakPenalty*wearPenalty*(fault?.key==="filter"?.53:fault?.key==="seal"?.72:1);
+    const pending=Object.values(this.actuators).some(a=>Math.abs(a.target-a.value)>.001);
+    let lag=false;
+    if(fault?.key==="relay"){
+      if(!engineOn||!pending)fault.delay=0;
+      else if(fault.delay<5){fault.delay+=dt;lag=true}
+    }
     this.degradation.efficiencyFactor = Number(eff.toFixed(3));
 
     // Respuesta bajo carga: con balde lleno el levante es hasta ~28% más lento
@@ -92,6 +99,10 @@ export class HydraulicAnimationController {
       if (!engineOn) {
         a.velocity = 0;
         continue;
+      }
+      if(lag){a.velocity=0;continue}
+      if(fault?.key==="seal"&&Math.abs(a.target-a.value)<.001&&a.value>0){
+        a.target=Math.max(0,a.value-dt*.035);
       }
       const err = a.target - a.value;
       const isLift = a.id === "boom" && err > 0;

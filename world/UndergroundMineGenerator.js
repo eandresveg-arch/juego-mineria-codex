@@ -115,6 +115,8 @@ export class UndergroundMineGenerator {
         { x: x1 + 110 + lIdx * 20, y: lv.y, z: cz + (lIdx % 2 === 0 ? -45 : 55) },
       ];
       this._addSegment(`exp_${lv.id}`, "exploration", lv.id, expPts, 7.2, 6.0, "roca_natural");
+      const fx=x0+(x1-x0)*.45;
+      this._addSegment("avance_"+lv.id,"exploration",lv.id,[{x:fx,y:lv.y,z:z0},{x:fx,y:lv.y,z:z0-86}],8.2,6.3,"roca_natural");
 
       for (let s = 0; s < lv.stopeCount; s++) {
         const frac = (s + 1) / (lv.stopeCount + 1);

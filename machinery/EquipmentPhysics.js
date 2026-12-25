@@ -1,3 +1,4 @@
+import {simulateDrive,resetDrive} from "./Powertrain.js";
 /**
  * Física Universal de Vehículos Mineros v4 (Articulados y sobre Orugas)
  * - Envolvente dinámica articulada real (Chasis Trasero + Chasis Delantero independientes)
@@ -54,6 +55,7 @@ export class EquipmentPhysics {
     };
 
     // Diagnóstico dinámico de gálibo y envolvente articulada
+    if(this.powershift)resetDrive(this.state);
     this.clearance = {
       minWallDistM: 2.5,
       crownClearanceM: 2.0,
@@ -242,7 +244,8 @@ export class EquipmentPhysics {
     }
     const ratio=this.powershift?ratios[s.range-1]:1;
     const torque=this.powershift?[1,.91,.8,.7][s.range-1]:1;
-    const accelEff = torque * p.accelMs2 * grip * (1-.004*(s.damagePct||0)) / massRatio;
+    const coupling=this.powershift?simulateDrive(s,dt,throttleIn,this.getPayloadRatio(),speed,ratio*top):1;
+    const accelEff = coupling * torque * p.accelMs2 * grip * (1-.004*(s.damagePct||0)) / massRatio;
     const brakeEff = grip * p.brakeDecelMs2 / (0.65 + 0.35 * massRatio);
     const maxFwd = (p.maxSpeedFwdKmh / 3.6) * (1 - this.getPayloadRatio() * 0.14);
     const maxRev = (p.maxSpeedRevKmh / 3.6) * (1 - this.getPayloadRatio() * 0.12);
@@ -276,7 +279,7 @@ export class EquipmentPhysics {
     } else {
       // Arrastre natural + efecto gravedad en pendiente sin freno
       const gradeAccel = -Math.sin(s.pitch) * 9.81 * 0.25;
-      const drag = (p.rollingDragMs2 || 1.15) * dt;
+      const drag = (this.powershift&&s.gear==="N"?.12:(p.rollingDragMs2||1.15))*dt;
       s.speedMs += gradeAccel * dt;
       if (Math.abs(s.speedMs) <= drag) s.speedMs = 0;
       else s.speedMs -= Math.sign(s.speedMs) * drag;
@@ -292,7 +295,7 @@ export class EquipmentPhysics {
       else s.idleTimeS += dt;
 
       const loadFrac = Math.min(1, Math.abs(throttleIn) * 0.65 + this.getPayloadRatio() * 0.25 + Math.abs(Math.sin(s.pitch)) * 0.5);
-      const targetRpm = 720 + 1380 * (this.powershift&&s.gear!=="N"?.42*loadFrac+.58*Math.min(1,Math.abs(s.speedMs)/(ratio*top)):loadFrac);
+      const targetRpm = 720 + 1380 * (s.defect==="fuel"?.55:1)*(.75+.25*(s.engagement??1))* (this.powershift&&s.gear!=="N"?.42*loadFrac+.58*Math.min(1,Math.abs(s.speedMs)/(ratio*top)):loadFrac);
       s.rpm += (targetRpm - s.rpm) * Math.min(1, dt * 5);
 
       const burnLph = (p.idleFuelLph || 6.5) + loadFrac * ((p.fullLoadFuelLph || 48) - (p.idleFuelLph || 6.5));
@@ -310,7 +313,7 @@ export class EquipmentPhysics {
       if (s.engineOn && !s.parkingBrake) s.yaw += steerIn * 0.72 * dt;
     } else if (Math.abs(s.speedMs) > 0.04) {
       const omega = (s.speedMs / (this.spec.audited.wheelbaseM || 3.68)) * Math.tan(s.steerAngleRad);
-      s.yaw += omega * dt;
+      s.yaw += (omega+(s.defect==="tire"?.012*s.speedMs:0))*dt;
     }
 
     // 6. Desplazamiento (-Z frente GLB)
@@ -493,7 +496,7 @@ export class EquipmentPhysics {
     s.collided = collided;
     s.rearFrameCollided = rearHit;
     s.frontFrameCollided = frontHit;
-    s.wheelSpinRad += (s.speedMs * dt) / (this.spec.audited.wheelRadiusM || 0.85);
+    s.wheelSpinRad += (s.speedMs * dt * (1+(s.slip||0))) / (this.spec.audited.wheelRadiusM || 0.85);
     return s;
   }
 

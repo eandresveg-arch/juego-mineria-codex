@@ -9,6 +9,17 @@ export function mapLevel(p){
 export function installMiniMap({mine,road,routes,materials,sites,player,target=()=>null}){
   const $=id=>document.getElementById(id);
   const btn=$("mini"),canvas=$("mini-plan"),ctx=canvas.getContext("2d"),toggle=$("mini-toggle");
+  let zoom=1,heading=false;
+  const zoomKey=$("mini-zoom"),rotateKey=$("mini-heading");
+  function prefs(){
+    zoomKey.textContent="Zoom ×"+zoom;
+    rotateKey.textContent=heading?"Rumbo arriba":"Norte arriba";
+  }
+  try{zoom=Number(localStorage.getItem("cg.zoom"))||1;heading=localStorage.getItem("cg.heading")==="1"}catch{}
+  if(![.5,1,2].includes(zoom))zoom=1;
+  prefs();
+  zoomKey.onclick=()=>{zoom=zoom===2?.5:zoom*2;prefs();try{localStorage.setItem("cg.zoom",zoom)}catch{}};
+  rotateKey.onclick=()=>{heading=!heading;prefs();try{localStorage.setItem("cg.heading",heading?"1":"0")}catch{}};
   let guide,path=[],refresh=0,dest;
   let enabled=true,last=-Infinity,size=0,nextLayout=0;
   try{enabled=localStorage.getItem("cg.mini")!=="off"}catch{}
@@ -53,8 +64,9 @@ export function installMiniMap({mine,road,routes,materials,sites,player,target=(
     if(now>=nextLayout){layout();nextLayout=now+450}
     if(btn.hidden||!ctx)return;
     const p=player(),level=mapLevel(p),ug=p.inUnderground;
-    const range=ug?95:460,scale=80/range;
-    const X=q=>80+(q.x-p.x)*scale,Y=q=>80+(q.z-p.z)*scale;
+    const range=ug?95:460,scale=80*zoom/range;
+    const sn=heading?Math.sin(p.yaw):0,cs=heading?Math.cos(p.yaw):1;
+    const X=q=>80+((q.x-p.x)*cs-(q.z-p.z)*sn)*scale,Y=q=>80+((q.x-p.x)*sn+(q.z-p.z)*cs)*scale;
     const factor=canvas.width/160;
     ctx.setTransform(factor,0,0,factor,0,0);
     ctx.clearRect(0,0,160,160);
@@ -96,11 +108,11 @@ export function installMiniMap({mine,road,routes,materials,sites,player,target=(
     }
     for(const q of materials.piles.values())if(q.levelId===level&&q.remainingTonnes>.01)mark(q,"#ffc063","C");
     for(const q of materials.dumpZones.values())if(q.levelId===level)mark(q,"#79e7a6","D");
-    ctx.save();ctx.translate(80,80);ctx.rotate(-p.yaw);
+    ctx.save();ctx.translate(80,80);ctx.rotate(heading?0:-p.yaw);
     ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();
     ctx.strokeStyle="#03101b";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#55e6ff";ctx.fill();ctx.restore();
     ctx.textAlign="center";ctx.font="bold 14px sans-serif";ctx.fillStyle="#fff";
-    for(const [label,y] of [["N",19],[ug?level:"SUP",150]]){
+    for(const [label,y] of [ [heading?String((Math.round(-p.yaw*180/Math.PI)%360+360)%360)+"°":"N",19],[ug?level:"SUP",150]]){
       ctx.strokeStyle="#091320";ctx.lineWidth=4;ctx.strokeText(label,80,y);ctx.fillText(label,80,y);
     }
   };

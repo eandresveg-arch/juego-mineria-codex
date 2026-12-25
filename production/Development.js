@@ -31,14 +31,14 @@ export class Development{
    this.parts={filter:3,seal:2,relay:2,...saved?.parts};
    this.fault=saved?.fault||null;
    this.repairs=saved?.repairs||0;
-   this.finds=saved?.finds||[];
+   this.finds=saved?.finds||[];this.archive=!!saved?.archive;
    this.downtime=saved?.downtime||0;
    this.rate=[1,5,10].includes(saved?.rate)?saved.rate:1;this.waiting=false;
    this.syncCargo();
  }
  save(){
-   const {index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate,mode,badges}=this;
-   return structuredClone({index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate,mode,badges});
+   const {index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate,mode,badges,archive}=this;
+   return structuredClone({index,state,bonus,expenses,elapsed,parts,fault,repairs,finds,downtime,rate,mode,badges,archive});
  }
  syncCargo(){
    const b=this.production.transit={tonnes:0,cuTonnes:0};

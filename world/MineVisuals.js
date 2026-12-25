@@ -36,7 +36,12 @@ function sign(parent,label,x,y,z,yaw=0,width=2.4,bg="#253d31"){
   const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");
   ctx.fillStyle=bg;ctx.fillRect(0,0,512,128);ctx.strokeStyle="#e5dfc9";ctx.lineWidth=8;ctx.strokeRect(7,7,498,114);ctx.fillStyle="#f4f4e9";ctx.font="bold 43px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,256,64,470);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
-  const o=new THREE.Mesh(new THREE.PlaneGeometry(width,width/4),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide}));o.position.set(x,y,z);o.rotation.y=yaw;parent.add(o);
+  const plane=new THREE.PlaneGeometry(width,width/4),ink=new THREE.MeshBasicMaterial({map:t});
+  for(const side of [1,-1]){
+    const o=new THREE.Mesh(plane,ink);
+    o.position.set(x+side*.009*Math.sin(yaw),y,z+side*.009*Math.cos(yaw));
+    o.rotation.y=yaw+(side<0?Math.PI:0);parent.add(o);
+  }
 }
 export function terrainPatch(terrain,x0,z0,size,n){
   const p=[],c=[],uv=[],ix=[];

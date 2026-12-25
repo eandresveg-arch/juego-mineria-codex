@@ -35,13 +35,33 @@ export function installIndustrialScene(visuals,terrain,ug){
   cylinder(root,vent.x,top+8,vent.z,3.4,.5,yellow);
   const shaft=cylinder(visuals.underground.root,vent.x,(top-200)/2,vent.z,2.5,top+200,metal.clone());
   shaft.material.side=T.DoubleSide;
+  // Hydrocyclone cluster and thickener with a driven rake.
+  const y0=terrain.sampleHeight(1510,947);
+  for(let i=0;i<6;i++){
+    const x=1500+i*4;
+    cylinder(root,x,y0+7,947,1.6,6,yellow,.32);
+    cylinder(root,x,y0+11,947,1.6,2,metal);
+  }
+  box(root,1510,y0+3,947,26,1,5,metal);
+  const ty=terrain.sampleHeight(1630,976);
+  cylinder(root,1630,ty+3,976,21,6,metal);
+  cylinder(root,1630,ty+6.1,976,20,.25,slurry);
+  const rake=box(root,1630,ty+6.6,976,39,.55,1,yellow);
+  const stock=new T.Mesh(new T.ConeGeometry(1,1,24),slurry);root.add(stock);
+  const dump=new T.Mesh(new T.ConeGeometry(1,1,24),rubber);root.add(dump);
   const dummy=new T.Object3D();let phase=0,tick=0;
-  return (dt,p)=>{
+  return (dt,p,waste=0)=>{
+    function heap(m,x,z,t){
+      const r=Math.min(38,Math.cbrt(Math.max(0,t)*.84));
+      m.visible=r>.1;m.scale.set(r,r*.68,r);m.position.set(x,terrain.sampleHeight(x,z)+r*.34,z);
+    }
+    heap(stock,604,570,p.rom.t);heap(dump,-1662,910,waste);
+    if(p.cellFlow>.01)rake.rotation.y+=dt*.12;
     const active=p.running&&(p.rom.t+p.crushed.t+p.ground.t>.00001);
     if(active)phase+=dt;
-    for(const d of rotors)d.rotation.x=phase*.65;
+    if(p.millFlow>.01)for(const d of rotors)d.rotation.x+=dt*.65;
     for(const {inst,ax,az,bx,bz,len} of belts){
-      inst.visible=active;
+      inst.visible=active&&p.crusherFlow>.01;
       if(!active||!root.visible||tick%4)continue;
       for(let i=0;i<inst.count;i++){
         const f=(i/inst.count+phase*6/len)%1,x=ax+(bx-ax)*f,z=az+(bz-az)*f;

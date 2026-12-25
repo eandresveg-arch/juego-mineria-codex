@@ -132,14 +132,32 @@ export function createTunnelMaterials(size=512){
 
 // World-space projections share scale and phase across all tile boundaries.
 // The material clones used on props keep their own local UVs.
+// Shared 4 MiB single-channel detail field. Derive fine mineral grain and roughness
+// without duplicating the six complete sets of base, normal and ORM textures.
+let grain;
+export function grainMap(){
+ if(grain)return grain;
+ const size=2048,data=new Uint8Array(size*size);
+ let seed=90122;
+ for(let i=0;i<data.length;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const x=i&2047,y=i>>11;
+   data[i]=Math.min(255,Math.max(0,(seed>>>25)+63+((x*9+y*23)&63)-32));
+ }
+ grain=new THREE.DataTexture(data,size,size,THREE.RedFormat);
+ grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.generateMipmaps=true;
+ grain.minFilter=THREE.LinearMipmapLinearFilter;grain.magFilter=THREE.LinearFilter;grain.needsUpdate=true;
+ return grain;
+}
 export function finishRock(material,base){
-  material.customProgramCacheKey=()=>"cerro-gris-rock-10";
+  material.customProgramCacheKey=()=>"cerro-gris-rock-11";
   material.onBeforeCompile=shader=>{
+    shader.uniforms.cgGrain={value:grainMap()};
     shader.uniforms.cgBase={value:base};
     const varyings="varying float cgMix; varying vec3 cgPos; varying vec3 cgN;\n";
     shader.vertexShader="attribute float cgFade;\n"+varyings+shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n cgMix=cgFade; cgPos=position/2.8; cgN=normal;");
-    shader.fragmentShader="uniform sampler2D cgBase;\n"+varyings+shader.fragmentShader.replace("#include <map_fragment>",`
+    shader.fragmentShader="uniform sampler2D cgGrain; uniform sampler2D cgBase;\n"+varyings+shader.fragmentShader.replace("#include <map_fragment>",`
       vec3 cgWeights=abs(normalize(cgN));
       cgWeights*=cgWeights;
       cgWeights*=cgWeights;
@@ -167,12 +185,16 @@ export function finishRock(material,base){
       float cgSilt=1.-smoothstep(.0,.057+fwidth(cgVein),cgVein);
       float cgWet=smoothstep(.32,.93,sin(wp.x*.48+wp.z*.17+warp*.2)*cos(wp.z*.19-wp.y*.23));
       vec3 finish=mix(vec3(.85),vec3(1.22),clamp(cgDetail*3.4,0.,1.));
+      float grainValue=texture2D(cgGrain,cgDetailUV*.115).r-.5;
+      finish*=1.+grainValue*.46;
+      float film=smoothstep(.78,.98,cgN.y)*smoothstep(.74,.94,sin(wp.x*.88+warp*.5)*cos(wp.z*.64+warp*.23));
+      cgWet=max(cgWet,film);
       vec3 cgAlbedo=mix(cgStone,cgColor,smoothstep(0.,1.,cgMix));
       diffuseColor.rgb*=cgAlbedo*mix(vec3(1.),strata,rockFade)*finish*(1.-.28*cgWet);
       diffuseColor.rgb+=vec3(.102,.092,.075)*cgSilt*rockFade;
     `).replace("#include <roughnessmap_fragment>",`
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(roughnessFactor,.34,cgWet*.72);
+      roughnessFactor=mix(clamp(roughnessFactor+grainValue*.22,.18,1.),.16,cgWet*.87);
     `).replace("#include <normal_fragment_maps>",`
       vec2 cgX=texture2D(normalMap,cgPos.zy).xy*2.-1.;
       vec2 cgY=texture2D(normalMap,cgPos.xz).xy*2.-1.;

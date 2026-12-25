@@ -118,8 +118,28 @@ export function installFinds(scene,ops,manager,terrain){
  piece(lamp,round,amber,0,1.12,0,.22,.34,.22);
  piece(lamp,round,steel,0,1.34,0,.28,.09,.28);
  const objects=[[old,-504,1513,"Camioneta de 1965"],[reel,-1605,914,"Carrete de la antigua faena"],[lamp,451,-547,"Lámpara del primer turno"]];
+ // A fictional heritage shunter, revealed by the three survey clues.
+ const loco=new T.Group();
+ piece(loco,box,patina,0,.77,0,2.1,.56,5.2);
+ piece(loco,box,patina,0,1.57,-.98,1.9,1.22,2.77);
+ piece(loco,box,dark,0,1.65,1.47,2,1.43,1.8);
+ piece(loco,box,steel,0,2.87,1.47,2.18,.17,2);
+ for(const side of [-1,1]){
+   piece(loco,box,patina,side*.91,2.46,.69,.11,.8,.11);
+   piece(loco,box,patina,side*.91,2.46,2.25,.11,.8,.11);
+   piece(loco,box,steel,side*.77,.11,0,.12,.18,13);
+   for(const z of [-1.65,0,1.65])piece(loco,round,dark,side*.77,.51,z,.39,.24,.39).rotation.z=Math.PI/2;
+ }
+ for(let i=-6;i<=6;i++)piece(loco,box,dark,0,.04,i,2.42,.12,.2);
+ piece(loco,round,amber,0,1.91,-2.42,.18,.17,.18).rotation.x=Math.PI/2;
+ loco.position.set(429,terrain.sampleHeight(429,-527),-527);scene.add(loco);
  for(const [obj,x,z] of objects){obj.position.set(x,terrain.sampleHeight(x,z),z);scene.add(obj)}
  return (s,onFoot,notice)=>{
+   const away=loco.position.distanceTo(s);
+   loco.visible=!s.inUnderground&&away<160;
+   if(onFoot&&loco.visible&&away<6&&ops.finds.length===3&&!ops.archive){
+     ops.archive=true;notice("Archivo de Cabildo · La última locomotora · historia en Operaciones");
+   }
    for(const [obj,x,z,name] of objects){
      const d=Math.hypot(x-s.x,z-s.z,obj.position.y-s.y);
      obj.visible=!s.inUnderground&&d<210;

@@ -80,7 +80,7 @@ export class HydraulicAnimationController {
     const leakPenalty = Math.max(0.38,1-this.degradation.internalLeakRate-.004*(this.degradation.filterPct||0));
     const wearPenalty = Math.max(0.65, 1.0 - this.degradation.wearPct * 0.003);
     const fault=this.caseFault;
-    const eff=leakPenalty*wearPenalty*(fault?.key==="filter"?.53:fault?.key==="seal"?.72:1);
+    const eff=(this.defect==="pump"?.43:this.defect==="filter"?.65:1)*leakPenalty*wearPenalty*(fault?.key==="filter"?.53:fault?.key==="seal"?.72:1);
     const pending=Object.values(this.actuators).some(a=>Math.abs(a.target-a.value)>.001);
     let lag=false;
     if(fault?.key==="relay"){
@@ -100,8 +100,8 @@ export class HydraulicAnimationController {
         a.velocity = 0;
         continue;
       }
-      if(lag){a.velocity=0;continue}
-      if(fault?.key==="seal"&&Math.abs(a.target-a.value)<.001&&a.value>0){
+      if(lag||(this.defect==="valve"&&a.id==="bucket")){a.velocity=0;continue}
+      if((fault?.key==="seal"||this.defect==="seal")&&Math.abs(a.target-a.value)<.001&&a.value>0){
         a.target=Math.max(0,a.value-dt*.035);
       }
       const err = a.target - a.value;
@@ -157,9 +157,9 @@ export class HydraulicAnimationController {
       this.hydraulics.energyKwh = Number((this.hydraulics.energyKwh + (powerKw * dt) / 3600).toFixed(4));
 
       // Temperatura virtual del aceite (°C)
-      const targetTemp = 52 + .14*(this.degradation.filterPct||0) + this.hydraulics.loadFactor * 30 + (1 - eff) * 18;
+      const targetTemp = 52+(this.defect==="filter"?35:0) + .14*(this.degradation.filterPct||0) + this.hydraulics.loadFactor * 30 + (1 - eff) * 18;
       const nextTemp = this.hydraulics.oilTempC + (targetTemp - this.hydraulics.oilTempC) * Math.min(1, dt * 0.18);
-      this.hydraulics.oilTempC = Number(nextTemp.toFixed(1));
+      this.hydraulics.oilTempC = nextTemp;
 
       // Desgaste progresivo mínimo por uso acumulado
       this.degradation.wearPct = Number(

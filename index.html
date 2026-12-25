@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v4.1.3 (Offline + Estabilizado)</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v4.1.4 (Offline + Estabilizado)</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -182,7 +182,7 @@
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1.3</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v4.1.4</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -196,7 +196,7 @@
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v4.1.3</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v4.1.4</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -208,7 +208,7 @@
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1.3</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v4.1.4</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-training-tp">Sector N-50</button>
       <button class="btn" id="btn-portal-tp">Portal N0</button>
       <button class="btn" id="btn-surface-tp">Rajo / Sup.</button>
@@ -221,6 +221,7 @@
       <button class="btn" id="btn-prod">📊 Producción</button>
       <button class="btn" id="btn-touch-toggle">📱 Táctil</button>
       <button class="btn" id="btn-touch-cfg">⚙ Config</button>
+      <button class="btn" id="btn-sound" aria-pressed="true">🔊 Sonido: ON</button>
       <select class="btn" id="sel-quality" title="Calidad gráfica">
         <option value="low">Calidad: Baja</option>
         <option value="medium" selected>Calidad: Media (S25)</option>
@@ -321,7 +322,7 @@
   <div class="modal-backdrop" id="modal-touch-cfg">
     <div class="modal-card" style="max-width:440px;">
       <div class="modal-head">
-        <h3>⚙ Configuración Controles Táctiles Android</h3>
+        <h3>⚙ Configuración</h3>
         <button class="btn" id="btn-close-touch-cfg">Cerrar</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;font-size:12.5px;">
@@ -329,6 +330,8 @@
         <label>Tamaño controles: <strong id="lbl-scale">1.0</strong><br><input id="rng-scale" type="range" min="0.7" max="1.35" step="0.05" value="1.0" style="width:100%"></label>
         <label>Posición vertical (px): <strong id="lbl-offy">0</strong><br><input id="rng-offy" type="range" min="0" max="90" step="2" value="0" style="width:100%"></label>
         <label>Opacidad: <strong id="lbl-opac">0.85</strong><br><input id="rng-opac" type="range" min="0.35" max="1.0" step="0.05" value="0.85" style="width:100%"></label>
+        <label>Volumen general: <strong id="lbl-volume">68%</strong><br><input id="rng-volume" type="range" min="0" max="100" step="1" value="68" style="width:100%"></label>
+        <div id="audio-status" style="color:var(--muted);font-size:11px;" role="status">Sonido: pendiente de iniciar.</div>
       </div>
     </div>
   </div>
@@ -397,7 +400,7 @@
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v4.1.3 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v4.1.4 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -425,7 +428,20 @@
     const excavation = new ExcavationSystem(blockModel);
     const collision = new CollisionSystem(terrainGen, ugData, excavation, WORLD_CONFIG.infrastructure);
     const saveSystem = new SaveSystem();
-    const audio = new AudioManager();
+    const audio = new AudioManager({ onStatus: reflectAudioStatus });
+    function reflectAudioStatus(status) {
+      const btn = document.getElementById("btn-sound");
+      const state = status.enabled ? (status.volume === 0 ? "Vol. 0" : status.status === "loading" ? "Cargando" : ["blocked","unsupported","error"].includes(status.status) ? "Activar" : "ON") : "OFF";
+      btn.textContent = (status.enabled && status.volume > 0 ? "🔊" : "🔇") + " Sonido: " + state;
+      btn.setAttribute("aria-pressed", String(status.enabled && status.volume > 0));
+      btn.classList.toggle("active", status.enabled && status.volume > 0);
+      document.getElementById("rng-volume").value = Math.round(status.volume * 100);
+      document.getElementById("lbl-volume").textContent = Math.round(status.volume * 100) + "%";
+      const labels = {waiting:"Inicia el juego para habilitar el sonido.",loading:"Cargando efectos de audio…",ready:"Audio listo",partial:"Audio parcial: algunas pistas no están disponibles.",blocked:"El navegador suspendió el audio. Pulsa Sonido para activarlo.",unsupported:"Este navegador no dispone de Web Audio.",error:"No se pudieron cargar los efectos."};
+      document.getElementById("audio-status").textContent = (status.enabled ? (labels[status.status] || status.status) : "Audio desactivado") + (status.loaded ? ` · ${status.loaded}/${status.total} efectos` : "") + (status.error ? " · " + status.error : "");
+    }
+    reflectAudioStatus(audio.getStatus());
+    document.addEventListener("visibilitychange", () => audio.setHidden(document.hidden));
 
     const materialSystem = new MaterialSystem(ugData.trainingSector);
     excavation.setOnExcavate((cav) => {
@@ -778,7 +794,7 @@
     btnEnter.style.display = "block";
     btnEnter.addEventListener("click", () => {
       document.getElementById("loading-screen").classList.add("hidden");
-      audio.unlock?.();
+      audio.unlock();
     });
 
     // 9. Controles Teclado + Multitouch Android
@@ -920,6 +936,14 @@
     };
     document.getElementById("btn-cam").onclick = () => { cameraOverride = null; handleQuickAction("cam"); };
     document.getElementById("btn-excavate").onclick = triggerExcavation;
+    document.getElementById("btn-sound").onclick = async () => {
+      const before = audio.getStatus();
+      if (before.enabled && before.volume === 0) { audio.setVolume(.68); await audio.unlock(); }
+      else if (before.enabled && ["blocked","waiting","error","unsupported"].includes(before.status)) await audio.unlock();
+      else await audio.setEnabled(!before.enabled);
+      const now = audio.getStatus();
+      showNotice(!now.enabled ? "Sonido desactivado" : now.status === "ready" ? "Sonido activado" : now.status === "partial" ? "Sonido activado (parcial)" : now.status === "blocked" ? "Pulsa Sonido para reactivar el audio del navegador" : "Sonido: " + now.status);
+    };
     document.getElementById("btn-diag").onclick = (e) => {
       const vis = !diagGroup.visible;
       diagGroup.visible = vis;
@@ -946,6 +970,10 @@
     document.getElementById("rng-scale").oninput = (e) => { touchCfg.scale = Number(e.target.value); applyTouchConfig(); };
     document.getElementById("rng-offy").oninput = (e) => { touchCfg.offsetY = Number(e.target.value); applyTouchConfig(); };
     document.getElementById("rng-opac").oninput = (e) => { touchCfg.opacity = Number(e.target.value); applyTouchConfig(); };
+    document.getElementById("rng-volume").oninput = (e) => {
+      audio.setVolume(Number(e.target.value) / 100);
+      if (audio.enabled && audio.volume > 0 && (!audio.ctx || audio.ctx.state !== "running")) audio.unlock();
+    };
 
     document.getElementById("btn-save").onclick = async () => {
       const snap = saveSystem.buildSnapshot({
@@ -1139,6 +1167,7 @@
       }
 
       const h = lhdUnit.hydraulics.hydraulics;
+      audio.update(s, h, lhdUnit.hydraulics.actuators, bkt, equipMgr.activeCameraMode);
       document.getElementById("h-spd").textContent = (Math.abs(s.speedMs) * 3.6).toFixed(1);
       document.getElementById("h-gear").textContent = s.gear;
       document.getElementById("h-eng").textContent = s.engineOn ? "ON" : "OFF";
@@ -1194,6 +1223,7 @@
       waitAllGlbs: () => allDeferredDone.then(() => glbLoadResults),
       getStatus: () => ({
         gpuDiag,
+        audio: audio.getStatus(),
         glbLoadResults,
         loadErrors,
         drawCalls: renderer.info.render.calls,

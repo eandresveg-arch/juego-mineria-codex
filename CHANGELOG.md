@@ -1,5 +1,11 @@
 # Registro de Cambios (CHANGELOG) — Minera Cerro Gris 3D
 
+## [4.1.4] — Sonido interactivo
+- Mezclador de efectos locales: motor diésel al ralentí y revolucionado, hidráulica, alarma de retroceso, ventilación, rodada y roca.
+- El audio se inicia mediante interacción del usuario y responde a RPM, demanda hidráulica, velocidad, transferencia real de material y cámara.
+- Control de silencio y volumen persistentes; diagnóstico de pistas y suspensión en segundo plano.
+- Sin banda sonora ni anuncios; efectos originales de audio generativo, no grabaciones OEM.
+
 ## [4.1.3] — Interfaz móvil adaptativa
 - Barra compacta, menú plegable, pantalla completa, instrumentos ampliables y mandos reubicados por orientación.
 - Dirección táctil proporcional al tamaño real, botones de estado y liberación segura de entradas al perder foco.

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagnóstico de audio Cerro Gris</title><style>
+body{background:#0a101a;color:#e2e8f0;font:15px system-ui;margin:20px}h1{font-size:21px;color:#f5b942}p{color:#94a3b8;max-width:650px}button{background:#172231;color:#f5d39b;border:1px solid #58687c;border-radius:8px;padding:12px;margin:4px;cursor:pointer}pre{font:14px system-ui;white-space:pre-wrap;line-height:1.5;background:#151f2e;padding:12px;border-radius:10px}#result{color:#6ee7a0}
+</style></head><body><h1>Diagnóstico de audio · v4.1.4</h1><p>Comprueba el mismo mezclador y los archivos que usa el simulador, sin depender de WebGL. Ajusta el volumen de tu dispositivo antes de iniciar.</p><button id="start">Iniciar prueba de audio</button><button id="stop" disabled>Silenciar prueba</button><pre id="result">Esperando interacción para activar Web Audio.</pre><script type="module">
+import {AudioManager} from "../core/AudioManager.js";
+const out=document.getElementById("result"), start=document.getElementById("start"),stop=document.getElementById("stop");
+const audio=new AudioManager({storage:null});
+const base={engineOn:false,rpm:0,speedMs:0,inUnderground:true,reverseAlarmActive:false,payloadKg:0};
+let timer=null, testRun=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+start.onclick=async()=>{
+ const id=++testRun;start.disabled=true;stop.disabled=false;out.textContent="Activando AudioContext y decodificando efectos…";
+ audio.enabled=true;audio.setVolume(.50);
+ const status=await audio.unlock();
+ if(id!==testRun)return;
+ const rows=[{label:"Contexto de audio activo",ok:status.context==="running"},{label:"Efectos decodificados",ok:status.loaded===status.total,detail:status.loaded+"/"+status.total}];
+ const render=()=>{out.textContent=rows.map(x=>(x.ok?"PASS":"FAIL")+" · "+x.label+(x.detail?" · "+x.detail:"")).join("\n");};
+ render();
+ if(status.context!=="running"||!status.loaded){start.disabled=false;return;}
+ async function scene(label,s,h={},a={},bucket={},expected=true){
+   if(id!==testRun)return;
+   clearInterval(timer);
+   const tick=()=>audio.update(s,h,a,bucket,"exterior");tick();timer=setInterval(tick,50);await wait(420);
+   let max=0;for(let i=0;i<6;i++){max=Math.max(max,audio.measureOutputRms());await wait(85);}
+   if(id!==testRun)return;
+   rows.push({label,ok:expected?max>.0005:max<.001,detail:"RMS="+max.toFixed(5)});render();
+ }
+ await scene("Ambiente subterráneo",base);
+ await scene("Motor ralentí",{...base,engineOn:true,rpm:720});
+ await scene("Motor con carga + rodada",{...base,engineOn:true,rpm:1800,speedMs:3});
+ await scene("Hidráulica y reversa",{...base,engineOn:true,rpm:1200,speedMs:-1,reverseAlarmActive:true},{pumpPressureBar:240},{boom:{velocity:1,speedRadS:1}});
+ await scene("Roca en descarga",{...base,engineOn:true,rpm:1000},{},{},{isDumping:true});
+ if(id!==testRun)return;
+ clearInterval(timer);await audio.setEnabled(false);await wait(600);
+ const rms=audio.measureOutputRms();rows.push({label:"Silencio global",ok:rms<.001,detail:"RMS="+rms.toFixed(5)});render();
+ rows.push({label:"Resumen",ok:rows.every(r=>r.ok),detail:rows.filter(r=>r.ok).length+"/"+rows.length});render();
+ start.disabled=false;stop.disabled=true;
+};
+stop.onclick=async()=>{++testRun;clearInterval(timer);await audio.setEnabled(false);out.textContent="Prueba silenciada.";start.disabled=false;stop.disabled=true;};
+</script></body></html>

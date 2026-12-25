@@ -177,6 +177,13 @@ export function finishRock(material,base){
       float fracture=(1.-smoothstep(.008,.038+aa,cracks))*(1.-smoothstep(.08,.45,aa));
       float oxide=smoothstep(.47,1.,sin(beds*.31+warp)*cos(wp.z*.17+wp.x*.22));
       vec3 strata=mix(vec3(1.),vec3(1.28,.81,.59),oxide)*(1.+.15*sin(2.*beds)-.55*fracture);
+      // Remnants of parallel perimeter boreholes in occasional exposed rock.
+      float sideAxis=abs(cgN.x)>abs(cgN.z)?wp.z:wp.x;
+      vec2 cut=vec2(sideAxis,wp.y);
+      vec2 drill=vec2(fract(cut.x/1.24)-.5,fract((cut.y+.14*warp)/3.8)-.5)*vec2(1.24,3.8);
+      float hole=length(drill);
+      float remnant=(1.-smoothstep(.029,.049+fwidth(hole),hole))*(1.-smoothstep(.018,.082,fwidth(hole)));
+      strata*=1.-.83*remnant*smoothstep(.72,.93,sin(sideAxis*.16+wp.y*.05))*(1.-abs(cgN.y));
       float rockFade=1.-smoothstep(.38,.76,cgN.y);
       // Second projection at a different angle and scale breaks up tiling.
       vec2 cgDetailUV=vec2(dot(wp,vec3(.65,.27,.53)),dot(wp,vec3(-.45,.62,.25)));
@@ -186,7 +193,10 @@ export function finishRock(material,base){
       float cgWet=smoothstep(.32,.93,sin(wp.x*.48+wp.z*.17+warp*.2)*cos(wp.z*.19-wp.y*.23));
       vec3 finish=mix(vec3(.85),vec3(1.22),clamp(cgDetail*3.4,0.,1.));
       float grainValue=texture2D(cgGrain,cgDetailUV*.115).r-.5;
-      finish*=1.+grainValue*.46;
+      float mineral=texture2D(cgGrain,cgDetailUV*.41).r-.5;
+      finish*=1.+grainValue*.59+mineral*.33;
+      finish*=1.-.28*fracture*rockFade;
+      finish*=mix(vec3(1.),vec3(.72,.83,.88),smoothstep(.48,.97,cos(beds*.19+warp*.54))*rockFade);
       float film=smoothstep(.78,.98,cgN.y)*smoothstep(.74,.94,sin(wp.x*.88+warp*.5)*cos(wp.z*.64+warp*.23));
       cgWet=max(cgWet,film);
       vec3 cgAlbedo=mix(cgStone,cgColor,smoothstep(0.,1.,cgMix));
@@ -203,7 +213,7 @@ export function finishRock(material,base){
                   vec3(cgY.x,0.,cgY.y)*cgWeights.y+
                   vec3(cgZ,0.)*cgWeights.z;
       vec3 cgView=mat3(viewMatrix)*cgBump;
-      normal=normalize(normal+(cgView-normal*dot(normal,cgView))*normalScale.x*(.35+.65*cgMix));
+      normal=normalize(normal+(cgView-normal*dot(normal,cgView))*normalScale.x*(.47+.74*cgMix));
     `);
   };
 }

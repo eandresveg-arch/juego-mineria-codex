@@ -7,11 +7,16 @@ export function shiftScene(scene,manager,terrain,ug){
  const tracks=new T.InstancedMesh(plane,stain,480);
  tracks.count=0;tracks.frustumCulled=false;
  const contact=new T.Mesh(plane,stain.clone());
- contact.material.opacity=.46;
+ contact.material.opacity=.72;
+ contact.material.onBeforeCompile=s=>{
+   s.vertexShader="varying vec2 footprint;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n footprint=uv*2.-1.;");
+   s.fragmentShader="varying vec2 footprint;\n"+s.fragmentShader.replace("#include <opaque_fragment>","diffuseColor.a*=1.-smoothstep(.24,1.,length(footprint));\n#include <opaque_fragment>");
+ };
  const temp=new T.Object3D();
  const bits=new Float32Array(128*3),g=new T.BufferGeometry();
  g.setAttribute("position",new T.BufferAttribute(bits,3));
  const dust=new T.Points(g,new T.PointsMaterial({size:.145,color:0xc7ae89,opacity:.18,transparent:true,depthWrite:false}));
+ dust.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace("#include <opaque_fragment>","diffuseColor.a*=1.-smoothstep(.08,.5,length(gl_PointCoord-.5));\n#include <opaque_fragment>");};
  dust.frustumCulled=false;scene.add(contact,dust,tracks);
  let cursor=0,last=null,time=0;
  // Patrol on the level road between the workshop and the fuel station.

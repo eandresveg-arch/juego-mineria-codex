@@ -1,3 +1,4 @@
+import {desert,water as ripple} from "./Graphics.js";
 import {continuousMine,indexMine,tileDistance} from "./ContinuousMine.js";
 import * as THREE from "../vendor/three/build/three.module.min.js";
 import { TunnelMeshGenerator } from "./TunnelMeshGenerator.js";
@@ -79,13 +80,20 @@ function pathStrip(parent,points,width,m,terrain){
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();parent.add(new THREE.Mesh(g,m));
 }
 function route(a,b,step=12){const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/step);return Array.from({length:n+1},(_,i)=>({x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n}));}
+// Square the apron to the brow. A skewed strip samples the roof on one side.
+export function approach(a,b){
+  if(a.x!==480||a.z!==-560)return route(a,b);
+  const bend={x:460,z:-540};
+  return route(a,bend).concat(route(bend,b).slice(1));
+}
 function batch(parent,geometry,material,items,configure){
   if(!items.length)return;const o=new THREE.InstancedMesh(geometry,material,items.length),d=new THREE.Object3D();
   for(let i=0;i<items.length;i++){d.position.set(0,0,0);d.rotation.set(0,0,0);d.scale.set(1,1,1);configure(d,items[i]);d.updateMatrix();o.setMatrixAt(i,d.matrix);}
   o.computeBoundingSphere();parent.add(o);return o;
 }
 function surfaceScene(terrain,cfg,texture){
-  const root=new THREE.Group(),terrainMat=mat(0xffffff,{vertexColors:true,...texture,normalScale:new THREE.Vector2(.65,.65)});
+  const root=new THREE.Group(),terrainMat=mat(0xffffff,{vertexColors:true,...texture,normalScale:new THREE.Vector2(.17,.17)});
+  desert(terrainMat);
   const patches=[];
   for(let z=-2500;z<2500;z+=250)for(let x=-2500;x<2500;x+=250){
     const pit=terrain.pitCoordinates(x+125,z+125).nd,nearPortal=Math.hypot(x+125-480,z+125+560)<320;
@@ -106,17 +114,44 @@ function surfaceScene(terrain,cfg,texture){
     }
   };
   const roadMat=mat(0x8c8170,{map:texture.map,side:THREE.DoubleSide,roughness:1});
+  roadMat.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace("#include <map_fragment>",`
+      vec2 r=vMapUv;
+      float wheel=abs(abs(r.x)-.23);
+      float tread=1.-smoothstep(.025,.07+fwidth(r.x),wheel);
+      float mark=.14+.075*sin(r.y*260.+abs(r.x)*32.)*(1.-smoothstep(.004,.02,fwidth(r.y)));
+      diffuseColor.rgb*=mix(vec3(.56),texture2D(map,r*vec2(2.1,4.)).rgb,.62)*(1.-tread*mark);
+    `);
+  };
   const road=terrain.getPitRoadPoints();
   pathStrip(root,road,25,roadMat,terrain);
   const berms=road.filter((_,i)=>i%2===0).map((p,i)=>{const k=i*2,prev=road[Math.max(0,k-1)],next=road[Math.min(road.length-1,k+1)],dx=next.x-prev.x,dz=next.z-prev.z,d=Math.hypot(dx,dz)||1;const x=p.x+dz/d*15,z=p.z-dx/d*15;return {x,z,y:terrain.sampleHeight(x,z),a:Math.atan2(dx,dz)};});
-  batch(root,new THREE.BoxGeometry(1,1,1),mat(0x8d7159),berms,(d,p)=>{d.position.set(p.x,p.y+.65,p.z);d.scale.set(2.1,1.3,12);d.rotation.y=p.a;});
+  const stone=new THREE.DodecahedronGeometry(1),ochre=mat(0x907765,{map:texture.map});
+  batch(root,stone,ochre,berms,(d,p)=>{d.position.set(p.x,p.y+.22,p.z);d.scale.set(1.65,1.42,7);d.rotation.y=p.a;});
+  const talus=berms.flatMap((p,i)=>Array.from({length:7},(_,j)=>{
+    const across=hash(i,j)*3.6-1.8,along=hash(i+42,j)*14-7;
+    const x=p.x+Math.cos(p.a)*across+Math.sin(p.a)*along,z=p.z-Math.sin(p.a)*across+Math.cos(p.a)*along;
+    return {x,z,y:terrain.sampleHeight(x,z),r:.18+hash(i+80,j)*.61};
+  }));
+  batch(root,stone,ochre,talus,(d,p)=>{d.position.set(p.x,p.y,p.z);d.scale.set(p.r*1.4,p.r,p.r);d.rotation.set(p.r,p.x,p.z);});
   const routes=surfaceRoutes(road);
-  routes.forEach(([a,b])=>pathStrip(root,route(a,b),18,roadMat,terrain));
-  const metal=mat(0x65767c,{metalness:.5}),roof=mat(0x3d5760),concrete=mat(0x9d978a),dark=mat(0x1e292b),yellow=mat(0xd4a13e),water=mat(0x346775,{roughness:.25,metalness:.15});
+  routes.forEach(([a,b])=>pathStrip(root,approach(a,b),18,roadMat,terrain));
+  const metal=mat(0x65767c,{metalness:.5}),roof=mat(0x3d5760),concrete=mat(0xbcb6aa,{...texture,normalScale:new THREE.Vector2(.24,.24)}),dark=mat(0x1e292b),yellow=mat(0xd4a13e),water=mat(0x346775,{roughness:.25,metalness:.15});
   for(const b of cfg.infrastructure){
     const y=terrain.sampleHeight(b.x,b.z),h=b.h||12;
     if(b.type==="dump")continue;
-    if(b.type==="cone"){cyl(root,b.r*.65,h,b.x,y+h/2,b.z,mat(0x6b5036,{map:texture.map}),b.r);continue;}
+    if(b.type==="cone"){
+      const pile=new THREE.CylinderGeometry(b.r*.65,b.r,h,72,14);
+      const v=pile.attributes.position;
+      for(let i=0;i<v.count;i++){
+        const x=v.getX(i),z=v.getZ(i),alt=v.getY(i);
+        const d=1+.034*Math.sin(x*.39+z*.27)+.018*Math.sin(x*1.53+alt*.21-z);
+        v.setXYZ(i,x*d,alt+Math.min(1,(alt+h/2)*.18)*Math.sin(.38*x+.27*z),z*d);
+      }
+      pile.computeVertexNormals();
+      const rock=mat(0x926748,{...texture});desert(rock);
+      const stack=new THREE.Mesh(pile,rock);stack.position.set(b.x,y+h/2,b.z);stack.castShadow=true;root.add(stack);continue;
+    }
     if(b.type==="pond"){cyl(root,b.r*.75,1,b.x,-104,b.z,water);continue;}
     if(b.type==="pad"){cyl(root,b.r,1,b.x,y+.5,b.z,concrete);continue;}
     if(!b.w)continue;
@@ -145,7 +180,14 @@ function surfaceScene(terrain,cfg,texture){
   for(const side of [-1,1])box(p,25,7.5,.5,side*17.65,3.72,0,concrete);
   const apron=box(p,8.15,.16,3,0,-.127,-1.2,concrete);
   apron.rotation.x=-Math.atan(30/Math.hypot(495,500));
-  box(p,1.2,7,4,-4.65,3.5,0,concrete);box(p,1.2,7,4,4.65,3.5,0,concrete);box(p,10.5,1.25,4,0,6.95,0,concrete);sign(p,"CERRO GRIS · PORTAL N0",0,6.95,2.06,0,8);root.add(p);
+  box(p,1.2,7,4,-4.65,3.5,0,concrete);box(p,1.2,7,4,4.65,3.5,0,concrete);box(p,10.5,1.25,4,0,6.95,0,concrete);sign(p,"CERRO GRIS · PORTAL N0",0,6.95,2.06,0,8);for(const side of [-1,1]){
+    for(let i=0;i<7;i++)box(p,.24,.4,.08,side*4.61,1+i*.45,2.06,i%2?dark:yellow);
+    for(let i=0;i<6;i++)box(p,.44,7.35,.6,side*(6+i*4),3.65,.4,concrete);
+    box(p,1.06,1.55,.49,side*7,1.5,.52,metal);
+    box(p,.9,1.32,.06,side*7,1.5,.79,yellow);
+    sign(p,"ALTA TENSIÓN",side*7,1.6,.84,0,.8,"#992813");
+  }
+  root.add(p);
   return root;
 }
 // Spatial index for junction opening. Triangles wholly inside another nominal void are culled.
@@ -182,6 +224,7 @@ function undergroundScene(ug,geo,surfaces,stream){
   for(let i=1;i<pp.count;i++){const f=.75+.25*hash(i%15,3);pp.setXYZ(i,pp.getX(i)*f,pp.getY(i)*f,0);}puddleGeo.rotateX(-Math.PI/2);
   const puddleMat=mat(0x393a35,{roughness:.23,metalness:.13,transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide});
   const details=[];
+  ripple(puddleMat);
   // Each gallery uses detailed vertex displacement; service instances are grouped by gallery.
   for(const s of ug.segments){
     if(s.type==="raise")continue;
@@ -239,6 +282,12 @@ function undergroundScene(ug,geo,surfaces,stream){
     const fixtures=valid(sv.lights);lights.push(...fixtures);
     batch(root,new THREE.BoxGeometry(.42,.12,.85),glow,fixtures,(d,p)=>{d.position.set(p.x,p.y-.2,p.z);});
   }
+  const flood=ug.stopes.map(s=>({x:s.x,y:s.y+s.h*.36,z:s.z,stope:true}));
+  lights.push(...flood);
+  batch(root,new THREE.BoxGeometry(.95,.24,.55),glow,flood,(d,p)=>d.position.set(p.x,p.y,p.z));
+  batch(root,new THREE.CylinderGeometry(.06,.06,1,6),steel,flood,(d,p)=>{
+    const h=ug.stopes[flood.indexOf(p)].h*.22;d.position.set(p.x,p.y+h/2,p.z);d.scale.y=h;
+  });
   for(const m of [surfaces.shotcrete,surfaces.mesh,surfaces.rock,surfaces.ore,surfaces.floor])finishRock(m,surfaces.rock.map);
   let tiles=indexMine(ug,geo,[]),last=null;
   const loaded=new Set();
@@ -303,20 +352,32 @@ export function buildMineVisuals(scene,terrain,ug,geo,cfg,stream=false){
   const textures=rockTextures(),surface=surfaceScene(terrain,cfg,textures),underground=undergroundScene(ug,geo,createTunnelMaterials(512),stream);
   scene.add(surface,underground.root);
   const lamps=Array.from({length:5},()=>{const l=new THREE.PointLight(0xe8e6d9,0,19,2);scene.add(l);return l;});
+  const fittings=[];
+  underground.root.traverse(o=>{
+    if(o.isInstancedMesh)fittings.push([o,o.boundingSphere]);
+    else if(o.isMesh&&!underground.tunnelMeshes.includes(o)){
+      o.geometry.computeBoundingSphere();
+      const sphere=o.geometry.boundingSphere.clone();
+      o.updateMatrix();sphere.applyMatrix4(o.matrix);fittings.push([o,sphere]);
+    }
+  });
   let ticks=0;const lastLight=new THREE.Vector3(1e5,1e5,1e5);
   return {surface,underground,tunnelMeshes:underground.tunnelMeshes,update(s,camera){
     const inside=s.inUnderground;surface.visible=!inside||Math.hypot(s.x-cfg.underground.portal.x,s.z-cfg.underground.portal.z)<35;
     underground.root.visible=inside||Math.hypot(s.x-cfg.underground.portal.x,s.z-cfg.underground.portal.z)<40;
-    if(underground.root.visible)underground.ensure(camera.position);
+    if(underground.root.visible){
+      underground.ensure(camera.position);
+      for(const [o,b] of fittings)o.visible=b.distanceToPoint(camera.position)<98;
+    }
     if(!inside){ticks=0;lamps.forEach(l=>l.intensity=0);
       if(underground.root.visible)for(const mesh of underground.tunnelMeshes)mesh.visible=mesh.geometry.boundingSphere.distanceToPoint(camera.position)<90;
       return;}
     // Limit the actual rendered tunnel geometry to nearby chunks (fog hides the transition).
-    for(const mesh of underground.tunnelMeshes)mesh.visible=mesh.geometry.boundingSphere.distanceToPoint(camera.position)<124;
+    for(const mesh of underground.tunnelMeshes)mesh.visible=mesh.geometry.boundingSphere.distanceToPoint(camera.position)<101;
     if(++ticks%5===1||lastLight.distanceTo(camera.position)>4){
       lastLight.copy(camera.position);
       const near=underground.lights.map(p=>[p,Math.hypot(p.x-camera.position.x,p.y-camera.position.y,p.z-camera.position.z)]).filter(v=>v[1]<32).sort((a,b)=>a[1]-b[1]);
-      lamps.forEach((l,i)=>{if(!near[i]){l.intensity=0;return;}const p=near[i][0];l.position.set(p.x,p.y-.65,p.z);l.intensity=24;});
+      lamps.forEach((l,i)=>{if(!near[i]){l.intensity=0;return;}const p=near[i][0];l.position.set(p.x,p.y-1.04,p.z);l.intensity=p.stope?630:31;l.distance=p.stope?47:19;l.color.setHex(p.stope?0xffdda6:0xe8e6d9);});
     }
   }};
 }

@@ -91,7 +91,8 @@ export function overbreak(x,y,z){
   const joint=Math.abs(Math.sin(1.68*y+.53*x-.8*z+.48*Math.sin(b)));
   const split=Math.abs(Math.cos(1.32*x+1.88*z-.94*y+fold*.33));
   const chip=Math.sin(x*2.45-y*2.13+z*.85)*Math.cos(z*2.64+x*.88+y*1.42);
-  return .105+.29*clamp(.48+fold*.42,0,1)+.192*(1-joint)+.143*(1-split)+.112*chip;
+  const slab=clamp((.34-joint)*3,0,1)*clamp((split-.32)*2,0,1);
+  return .112+.13*slab+.29*clamp(.48+fold*.42,0,1)+.192*(1-joint)+.143*(1-split)+.112*chip;
 }
 export function continuousMine(ug,geo,surfaces,tiles=indexMine(ug,geo,[])){
   const F=new Float32Array(size),B=new Float32Array(size),M=new Uint8Array(size),ids=new Int32Array(size);

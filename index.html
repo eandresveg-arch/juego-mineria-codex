@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#d97706" />
-  <title>Minera Cerro Gris 3D — Simulador Minero v11.0.0</title>
+  <title>Minera Cerro Gris 3D — Simulador Minero v12.0.0</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23090d14'/><path d='M12 46L32 14L52 46Z' fill='%23f59e0b'/></svg>" />
   <style>
@@ -231,7 +231,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
   <!-- Pantalla de Carga + Diagnóstico Gráfico -->
   <div id="loading-screen">
     <div class="load-card">
-      <h1 class="load-title">MINERA CERRO GRIS 3D — v11.0.0</h1>
+      <h1 class="load-title">MINERA CERRO GRIS 3D — v12.0.0</h1>
       <p class="load-sub">Ejecución Offline Local (Three.js 0.178.0 integrado) · Scooptram LHD V18 · Ciclo Productivo</p>
       <div class="progress-track"><div class="progress-bar" id="load-bar"></div></div>
       <div class="progress-meta">
@@ -246,7 +246,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
 
   <!-- Responsive toolbar and drawer (same functional desktop commands). -->
   <header id="mobile-bar" aria-label="Controles principales">
-    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v11.0.0</small></div>
+    <div id="mobile-brand"><strong>CERRO GRIS</strong><small>v12.0.0</small></div>
     <div id="mobile-status"><span id="m-level">N-50</span><span id="m-fps">-- FPS</span></div>
     <div class="mobile-spacer"></div>
     <button class="btn" id="btn-mobile-cam" title="Cambiar cámara">Exterior</button>
@@ -258,7 +258,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
   <div id="top-bar">
     <div id="menu-heading"><span>Menú del simulador</span><button class="btn" id="btn-menu-close">Cerrar</button></div>
     <div class="bar-group">
-      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v11.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
+      <div class="pill"><strong style="color:var(--amber)">CERRO GRIS v12.0.0</strong> <span id="fps-badge">-- FPS</span> <span id="dc-badge" style="color:var(--muted)">-- DC</span></div>
       <button class="btn accent" id="btn-world">Operaciones y mapa</button>
       <button class="btn" id="mini-zoom">Zoom</button><button class="btn" id="mini-heading">Norte arriba</button><button class="btn" id="rear11">Reversa automática · Sí</button><button class="btn" id="mini-toggle">Minimapa</button>
       <button class="btn" id="btn-training-tp">Sector N-50</button>
@@ -476,6 +476,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
     import { TerrainGenerator } from "./world/TerrainGenerator.js";
     import { UndergroundMineGenerator } from "./world/UndergroundMineGenerator.js";
     import {installMiniMap,mapLevel} from "./ui/MiniMap.js";
+    import { presentation,weatherMachine } from "./world/Graphics.js";
     import { buildMineVisuals,surfaceRoutes } from "./world/MineVisuals.js";
     import { ExcavationSystem } from "./world/ExcavationSystem.js";
     import { CollisionSystem } from "./world/CollisionSystem.js";
@@ -541,7 +542,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
         navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
           .then((reg) => {
             reg.update().catch(() => {});
-            logLoad("Service Worker v11.0.0 activo (network-first, limpieza automática de cachés previas).");
+            logLoad("Service Worker v12.0.0 activo (network-first, limpieza automática de cachés previas).");
           })
           .catch((e) => logLoad(`SW omitido: ${e?.message || e}`, "log-warn"));
       }
@@ -875,6 +876,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
           `./${spec.file}`,
           (gltf) => {
             const obj = gltf.scene;
+            weatherMachine(obj);
             let meshCount = 0;
             obj.traverse((ch) => {
               if (ch.isMesh) {
@@ -1508,10 +1510,11 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       document.getElementById("operation-help").textContent=ok?"Abastecido · "+litres.toFixed(1)+" L":"Ve al sector Combustible y apaga el motor con PARK.";
     };
 
-    function lighting(inside){
+    const film=presentation(renderer,scene,camera);
+    function lighting(inside,dt){
       const angle=(plant.hour-6)*Math.PI/12;
       const k=Math.max(0,Math.min(1,Math.sin(angle)*3+.14));
-      hemiLight.intensity=inside?.40:.25+.95*k;
+      hemiLight.intensity=inside?.59:.25+.95*k;
       sunLight.intensity=inside?0:2.35*k;
       const pos=camera.position;
       const shadows=currentQuality==="high"||currentQuality==="ultra";
@@ -1524,6 +1527,7 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       if(!inside)scene.background.lerp(daySky,k);
       scene.fog.color.copy(scene.background);
       scene.fog.density=inside?.017:qualityPresets[currentQuality].fog*.43;
+      film.light(inside,k,sunLight,dt);
       atmosphere(plant.weather,pos,inside,currentQuality==="low");
     }
     const daySky=new THREE.Color(0xaec8dc);
@@ -1579,13 +1583,13 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
         camera.position.set(w.x,w.y,w.z);camera.lookAt(w.x-Math.sin(w.yaw)*8,w.y,w.z-Math.cos(w.yaw)*8);
         lhdHeadlight.intensity=0;lhdBeaconLight.intensity=0;rearWorkLight.intensity=0;
         walkLamp.position.copy(camera.position);walkLamp.target.position.set(w.x-Math.sin(w.yaw)*10,w.y-.3,w.z-Math.cos(w.yaw)*10);walkLamp.intensity=w.headlights?38:0;
-        lighting(w.inUnderground);
+        lighting(w.inUnderground,dt);
         production.step(dt,lhdUnit);
         document.getElementById("m-level").textContent=w.levelId;document.getElementById("walk-position").textContent=w.levelId+" · "+w.laborId;
         for(const u of equipMgr.units.values())if(u.object3D)u.object3D.visible=u.physics.state.inUnderground===w.inUnderground&&Math.abs(u.physics.state.y-w.y)<(w.inUnderground?14:800);
         for(const u of serviceUnits)for(const child of u.object3D.children)child.visible=true;
         renderWork(camera,w,lhdUnit,false,currentQuality);
-        roadEffects(dt,w,lhdUnit,currentQuality,plant,true);visuals.update(w,camera);renderer.render(scene,camera);return;
+        roadEffects(dt,w,lhdUnit,currentQuality,plant,true);visuals.update(w,camera);film.draw(currentQuality,walkLamp);return;
       }
       walkLamp.intensity=0;
       const brake = (lhdUnit.spec.truck&&lhdUnit.hydraulics.actuators.boom.value>.12)||keys.has(" ") || holdState.brake || pad.brake || 0;
@@ -1652,14 +1656,14 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
       const s = lhdUnit.physics.state;
       const fwdX = -Math.sin(s.yaw), fwdZ = -Math.cos(s.yaw);
       const undergroundView=cameraOverride?cameraOverride.pos[1]<-15:s.inUnderground;
-      lighting(undergroundView);
-      lhdHeadlight.intensity = s.headlights ? 58 : 0;
+      lighting(undergroundView,dt);
+      lhdHeadlight.intensity = s.headlights ? 108 : 0;
       lhdHeadlight.position.set(s.x + fwdX * 3.5, s.y + 2.2, s.z + fwdZ * 3.5);
       lhdHeadlight.target.position.set(s.x + fwdX * 26, s.y + 1.0, s.z + fwdZ * 26);
       lhdBeaconLight.position.set(s.x, s.y + 3.1, s.z);
       lhdBeaconLight.intensity = s.beacon && s.engineOn ? .7 : 0;
       rearWorkLight.position.set(s.x-fwdX*3,s.y+2.65,s.z-fwdZ*3);
-      rearWorkLight.intensity=undergroundView&&s.headlights?7:0;
+      rearWorkLight.intensity=undergroundView&&s.headlights?12:0;
 
       if (diagGroup.visible) {
         const cl = lhdUnit.physics.clearance;
@@ -1739,10 +1743,23 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
             "Motor "+Math.round(s.coolant)+"° · Caja "+Math.round(s.transmission)+"° · "+(s.inUnderground?"Pared "+dist.toFixed(2)+" m":"Patinaje "+Math.round(s.slip*100)+" %");
         }
       }
-      renderer.render(scene, camera);
+      film.draw(currentQuality,lhdHeadlight);
     }
 
+    // Optional, device-local frame telemetry. No network requests.
+    const statsMode=new URLSearchParams(location.search).get("stats")==="1";
+    const sampleFrames=[];
+    let statsPanel;
+    if(statsMode){
+      statsPanel=document.createElement("output");
+      statsPanel.style.cssText="position:fixed;top:16%;left:50%;transform:translateX(-50%);background:#071322d9;color:#ffe4a3;font:11px monospace;border-radius:5px;padding:5px;z-index:999;pointer-events:none;white-space:pre;text-align:center";
+      document.body.appendChild(statsPanel);
+    }
     function animate(now) {
+      if(statsMode&&started&&!document.hidden&&now>lastTime&&now-lastTime<500){
+        sampleFrames.push(now-lastTime);
+        if(sampleFrames.length>180)sampleFrames.shift();
+      }
       requestAnimationFrame(animate);
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
@@ -1758,6 +1775,11 @@ body.panel-open #work-status,body.context-notice #work-status,body.menu-open #wo
           const next=Math.min(maxRatio,Math.max(maxRatio*.68,ratio+(measured<goal*.84?-.12:measured>goal*.98?.05:0)));
           if(Math.abs(next-ratio)>.005)renderer.setPixelRatio(ratio=next);
           tune=now;
+        }
+        if(statsPanel&&sampleFrames.length){
+          const a=sampleFrames.slice().sort((x,y)=>x-y),mean=a.reduce((x,y)=>x+y,0)/a.length;
+          const mem=performance.memory?.usedJSHeapSize;
+          statsPanel.textContent=currentQuality+" · "+renderer.domElement.width+"×"+renderer.domElement.height+" · "+(1000/mean).toFixed(1)+" FPS · "+mean.toFixed(1)+" ms · p95 "+a[Math.floor(.95*a.length)].toFixed(1)+" ms\n"+renderer.info.render.calls+" llamadas · "+renderer.info.memory.textures+" texturas"+(mem?" · JS "+Math.round(mem/1048576)+" MiB":"");
         }
         const fpsLabel = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS`;
         document.getElementById("fps-badge").textContent = fpsLabel;
